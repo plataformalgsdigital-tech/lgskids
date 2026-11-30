@@ -8,6 +8,7 @@ import { descargarCsv } from "@/ui/csv";
 import { SoloSi } from "@/ui/SoloSi";
 import { fechaLocal, horaLocal } from "@/ui/fecha-local";
 import { numeroContrato } from "@/ui/numero-contrato";
+import { ReservasConfirmadas } from "./ReservasConfirmadas";
 import { usePermisos } from "@/ui/permisos";
 
 type TipoCurso = "JUNIOR" | "YOUNGSTER";
@@ -179,33 +180,40 @@ function CamposPersona({
   );
 }
 
-type Pestania = "pendientes" | "nueva";
+type Pestania = "pendientes" | "nueva" | "confirmadas";
 
 /**
- * GESTIÓN DE RESERVAS (2026-10-07). Dos pestañas: las reservas que todavía
- * esperan aprobación —el cupo ya está tomado— y el asistente para crear una.
+ * GESTIÓN USUARIOS NUEVOS (antes "Gestión de Reservas", renombrada 2026-11-30). Tres
+ * pestañas: las reservas que todavía esperan aprobación —el cupo ya está tomado—, el
+ * asistente para crear una y las reservas CONFIRMADAS (aprobadas en LGS), desde donde
+ * Servicio manda el enlace de creación de perfil con Welcome.
  */
 export default function ReservasPage() {
   const [elegida, setPestania] = useState<Pestania>("pendientes");
   const [aviso, setAviso] = useState<string | null>(null);
   const { puede, listo } = usePermisos();
 
-  // Cada pestaña con su opción (Roles › Operación › Gestión de Reservas).
+  // Cada pestaña con su opción (Roles › Operación › Usuarios Nuevos).
   const pestanias = (
     [
       { id: "pendientes", etiqueta: "Reservas sin aprobar", op: "op.reservas.lista" },
       { id: "nueva", etiqueta: "Nueva reserva", op: "op.reservas.nueva" },
+      {
+        id: "confirmadas",
+        etiqueta: "Reservas confirmadas (Aprobados)",
+        op: "op.reservas.confirmadas",
+      },
     ] as const
   ).filter((p) => puede(p.op));
   const pestania = pestanias.some((p) => p.id === elegida) ? elegida : pestanias[0]?.id;
 
   return (
     <main style={{ padding: "2rem", maxWidth: "76rem", margin: "0 auto" }}>
-      <h1 style={{ fontSize: "1.6rem" }}>Gestión de Reservas</h1>
+      <h1 style={{ fontSize: "1.6rem" }}>Gestión Usuarios nuevos</h1>
 
       <div
         role="tablist"
-        aria-label="Gestión de reservas"
+        aria-label="Gestión usuarios nuevos"
         style={{
           display: "flex",
           gap: "0.25rem",
@@ -256,10 +264,11 @@ export default function ReservasPage() {
 
       {listo && pestania === undefined && (
         <p style={{ marginTop: "1rem", color: "var(--texto-suave)" }}>
-          🔒 Tu rol no tiene habilitada ninguna pestaña de Gestión de Reservas.
+          🔒 Tu rol no tiene habilitada ninguna pestaña de Gestión Usuarios nuevos.
         </p>
       )}
       {pestania === "pendientes" && <ReservasSinAprobar />}
+      {pestania === "confirmadas" && <ReservasConfirmadas />}
       {pestania === "nueva" && (
         <NuevaReserva
           onCreada={(texto) => {

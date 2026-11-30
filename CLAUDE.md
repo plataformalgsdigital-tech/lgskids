@@ -1587,6 +1587,16 @@ salón, credenciales, el niño entrando a `/mi-panel` con su sesión del 2026-10
 funciona de punta a punta. Lo que falta es OPERATIVO, no de código: **los 12 salones
 nacieron sin guía y sin sala de Zoom** ("Generar salones del catálogo" los crea así), así
 que el 5 de octubre "Entrar a clase" no tendría a dónde llevar al niño.
+**USUARIOS NUEVOS (2026-11-30)**: el ítem del menú se llama ahora **Usuarios Nuevos** y la pantalla
+**Gestión Usuarios nuevos** (misma ruta `/panel/reservas`, mismo `menu.reservas`; la migración
+`20261130000000_usuarios_nuevos` renombra el permiso del menú). Suma la pestaña **Reservas confirmadas
+(Aprobados)** (`ReservasConfirmadas.tsx`, opción `op.reservas.confirmadas` con bases `contratos.ver` +
+`personas.ver`): los niños de LGS (`external_ref`) con contrato APROBADO, con filtro de perfil (Sin crear por
+defecto / Creado / Todos), fecha de aprobación (auditoría) y sus envíos del enlace. Manda el enlace de
+creación de perfil **CON Welcome** uno por uno o a los SELECCIONADOS (todos los marcados, aunque ya tengan
+enlace: el anterior deja de servir), de a uno por la MISMA ruta de la ficha
+(`POST /api/contracts/ninos/[id]/perfil`, `op.kids.enlace_perfil`). Lee `GET /api/contracts/ninos/sin-perfil?origen=LGS&perfil=`
+(`ninosSinPerfil` con `soloLgs`/`perfil`). Servicio › Usuarios sin perfil creado sigue igual.
 **Gestión de Reservas** (`/panel/reservas`, 2026-10-07) tiene dos pestañas:
 **Reservas sin aprobar** —los cupos tomados con el contrato aún sin aprobar: N°
 de contrato, país, titular (nombre, documento, teléfono), beneficiario, fecha de
@@ -1828,8 +1838,8 @@ solo servía para completar la ficha.
   como árbol padre→hijos: **Tablero** (suelto, primero) · **Académica** (Calendario,
   Sesiones, Mantenimiento Académico y **Guías** —desde 2026-10-15; estaba en
   Administración: la migración `20261015200000` da `seccion.academica` a quien tiene
-  `menu.guias`—) · **Operación** (Kids, Contratos, **Gestión de
-  Reservas** —antes "Reservas (LGS)", renombrado 2026-10-07—) ·
+  `menu.guias`—) · **Operación** (Kids, Contratos, **Usuarios
+  Nuevos** —antes "Gestión de Reservas" (2026-11-30) y antes "Reservas (LGS)"—) ·
   **Servicio** (2026-10-14: Welcome, Asistencia, Sesiones, Usuarios sin perfil creado,
   Casos de atención y Reactivados. **Asistencia** (`/panel/servicio/asistencia` →
   `GET /api/attendance/inasistencias` → `inasistencias`, exige `personas.ver` Y
@@ -2861,6 +2871,10 @@ Migración `20261010000000_perfil_nino`. Réplica del `/nuevo-usuario` de LGS, q
 **a los niños de KIDS no les manda nada** (LGS solo le muestra al administrador
 la clave inicial en una alerta y deja "el WhatsApp lo maneja KIDS2026").
 
+- **YA NO SE ENVÍA AL APROBAR (2026-11-30, decisión del negocio)**: ninguna aprobación —ni la de LGS ni
+  la del panel— manda el WhatsApp; `aprobarContrato` solo lo hace con `enviarPerfil: true`, que nadie pasa.
+  Lo envía Servicio desde KIDS: Usuarios Nuevos › Reservas confirmadas, Usuarios sin perfil creado o la
+  ficha. Lo que sigue describe cómo era el envío AL APROBAR (el mensaje y el enlace son los mismos).
 - **Al APROBAR el contrato** (`aprobarContrato`, por los DOS caminos: panel y
   LGS), si el niño no tiene perfil, KIDS le manda al **APODERADO** por WhatsApp
   (plantilla `creacion-perfil-kids`, marcador `{{enlace}}`) el enlace

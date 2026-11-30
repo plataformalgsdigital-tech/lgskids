@@ -362,8 +362,10 @@ export async function aprobarContrato(input: {
   /** Si viene, el alta única incluye la MATRÍCULA en ese salón (Fase 7). */
   classroomId?: string | null;
   /**
-   * false = aprobar SIN mandar el WhatsApp de creación de perfil (por ejemplo,
-   * una migración: el enlace se manda después desde la ficha). Por defecto sí.
+   * true = mandar al aprobar el WhatsApp de creación de perfil. Desde 2026-11-30
+   * (decisión del negocio) NINGUNA aprobación lo manda sola —ni la de LGS ni la del
+   * panel—: Servicio lo envía desde KIDS (Usuarios Nuevos › Reservas confirmadas,
+   * Usuarios sin perfil creado o la ficha). Por defecto, no.
    */
   enviarPerfil?: boolean;
   ip?: string | null;
@@ -448,9 +450,9 @@ export async function aprobarContrato(input: {
     ip: input.ip ?? null,
   });
 
-  // Aprobado: el apoderado recibe por WhatsApp el enlace con el que el niño
-  // crea su perfil y agenda su Welcome. Sale de KIDS por los DOS caminos (panel
-  // y LGS). Fuera de la transacción y sin poder tumbar el alta: si WhatsApp
+  // Aprobado: SOLO si se pidió (`enviarPerfil: true`), el apoderado recibe por
+  // WhatsApp el enlace con el que el niño crea su perfil y agenda su Welcome.
+  // Desde 2026-11-30 nadie lo pide al aprobar: lo envía Servicio desde KIDS. Fuera de la transacción y sin poder tumbar el alta: si WhatsApp
   // falla, se dice en la respuesta y se reenvía desde la ficha. Quien ya creó
   // su perfil (una renovación) no lo recibe otra vez.
   const yaTienePerfil = await queryOne<{ completado: string | null }>(
@@ -458,7 +460,7 @@ export async function aprobarContrato(input: {
     [contrato.beneficiarioId],
   );
   const perfil =
-    input.enviarPerfil !== false && yaTienePerfil?.completado == null
+    input.enviarPerfil === true && yaTienePerfil?.completado == null
       ? await enviarCreacionPerfilSinFallar({
           actorUserId: input.actorUserId,
           childPersonId: contrato.beneficiarioId,

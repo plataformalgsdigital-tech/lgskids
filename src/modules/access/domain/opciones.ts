@@ -259,9 +259,13 @@ export const OPCIONES_MENU = [
   op("menu.contratos", "op.contratos.extender", "Extender vigencia", ["contratos.gestionar"]),
   op("menu.contratos", "op.contratos.inactivar", "Inactivar contrato", ["contratos.gestionar"]),
 
-  // ── Operación › Gestión de Reservas ───────────────────────────────────
+  // ── Operación › Usuarios Nuevos (antes Gestión de Reservas) ───────────
   op("menu.reservas", "op.reservas.lista", "Reservas sin aprobar", ["contratos.ver"]),
   op("menu.reservas", "op.reservas.nueva", "Nueva reserva", ["contratos.gestionar"]),
+  op("menu.reservas", "op.reservas.confirmadas", "Reservas confirmadas (Aprobados)", [
+    "contratos.ver",
+    "personas.ver",
+  ]),
   op("menu.reservas", "op.reservas.csv", "Descargar CSV de reservas sin aprobar", [
     "contratos.ver",
   ]),

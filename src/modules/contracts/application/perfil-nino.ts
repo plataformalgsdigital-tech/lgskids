@@ -766,7 +766,14 @@ export interface NinoSinPerfil {
    * intentos que fallaron: sale del historial de mensajes, no de una tabla aparte.
    */
   envios: EnvioDeEnlace[];
+  /** Cuándo creó su perfil (null = todavía no). */
+  perfilCompletadoEn: string | null;
+  /** Día (hora de Bogotá) de la última aprobación del contrato, según la auditoría. */
+  fechaAprobacion: string | null;
 }
+
+/** Filtro de perfil del listado: sin crear (por defecto), ya creado, o todos. */
+export type FiltroPerfil = "SIN" | "CREADO" | "TODOS";
 
 export interface EnvioDeEnlace {
   /** Instante del envío (el de la entrega si salió; si no, el del intento). */
@@ -793,9 +800,16 @@ export async function ninosSinPerfil(filtros: {
   countryScope: string[] | null;
   campaignId?: string | null;
   buscar?: string | null;
+  /** true = solo contratos que vinieron de LGS (Usuarios Nuevos › Reservas confirmadas). */
+  soloLgs?: boolean;
+  perfil?: FiltroPerfil;
 }): Promise<NinoSinPerfil[]> {
   const values: unknown[] = [filtros.countryScope];
   let extra = "";
+  if (filtros.soloLgs === true) extra += " AND c.external_ref IS NOT NULL";
+  const perfil = filtros.perfil ?? "SIN";
+  if (perfil === "SIN") extra += " AND b.perfil_completado_en IS NULL";
+  if (perfil === "CREADO") extra += " AND b.perfil_completado_en IS NOT NULL";
   if (filtros.campaignId != null && filtros.campaignId !== "") {
     values.push(filtros.campaignId);
     extra += ` AND ca.id = $${String(values.length)}`;
@@ -839,7 +853,12 @@ export async function ninosSinPerfil(filtros: {
                  FROM notifications_outbox o
                 WHERE o.child_person_id = b.id
                   AND o.plantilla_slug IN ('creacion-perfil-kids', 'creacion-perfil-kids-sin-welcome')
-              ) AS "enviosRaw"
+              ) AS "enviosRaw",
+              b.perfil_completado_en AS "perfilCompletadoEn",
+              (SELECT (max(al.created_at) AT TIME ZONE 'America/Bogota')::date::text
+                 FROM audit_log al
+                WHERE al.accion = 'contracts.aprobado' AND al.entidad = 'contracts_contract'
+                  AND al.entidad_id = c.id::text) AS "fechaAprobacion"
          FROM contracts_contract c
          JOIN people_person b ON b.id = c.beneficiario_id
          LEFT JOIN identity_user u ON u.id = b.user_id
@@ -854,7 +873,6 @@ export async function ninosSinPerfil(filtros: {
                ORDER BY creado_en DESC LIMIT 1) ep ON true
         WHERE c.estado = 'APROBADO'
           AND b.user_id IS NOT NULL
-          AND b.perfil_completado_en IS NULL
           AND ($1::text[] IS NULL OR c.country_code = ANY($1::text[]))
           ${extra}
         ORDER BY b.id, c.created_at DESC

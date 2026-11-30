@@ -110,7 +110,7 @@ export const MENU: {
     // "Nueva reserva" su propia opción con contratos.gestionar. Con gestionar
     // aquí, un rol de Servicio con el menú marcado nunca veía el ítem.
     permiso: "contratos.ver",
-    etiqueta: "Gestión de Reservas",
+    etiqueta: "Usuarios Nuevos",
     color: "var(--lgs-purpura)",
     href: "/panel/reservas",
     permisoMenu: "menu.reservas",

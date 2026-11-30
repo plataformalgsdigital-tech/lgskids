@@ -164,9 +164,13 @@ describe.runIf(RUN)("creación de perfil del niño (integración)", () => {
     await closePool();
   });
 
-  it("aprobar el contrato manda el enlace al apoderado, y el historial no lo guarda", async () => {
+  it("aprobar NO manda el WhatsApp (2026-11-30); Servicio lo envía y el historial no guarda el enlace", async () => {
+    const antes = enviados.length;
     const r = await aprobarContrato({ actorUserId: actor, contractId });
-    expect(r.perfil?.enviado).toBe(true);
+    expect(r.perfil).toBeNull();
+    expect(enviados.length).toBe(antes);
+    // Lo manda Servicio desde KIDS (Usuarios Nuevos › Reservas confirmadas o la ficha).
+    await reenviarEnlacePerfil({ actorUserId: actor, childPersonId, countryScope: null });
     expect(enviados.at(-1)?.destinatario).toBe("573001234567");
     expect(tokenDelUltimo()).toHaveLength(43);
     const guardado = await queryOne<{ mensaje: string }>(
@@ -207,6 +211,21 @@ describe.runIf(RUN)("creación de perfil del niño (integración)", () => {
     expect(new Date(yo?.envios[0]?.en ?? 0).getTime()).toBeGreaterThanOrEqual(
       new Date(yo?.envios[1]?.en ?? 0).getTime(),
     );
+    // Usuarios Nuevos › Reservas confirmadas: es de LGS y aparece; con perfil creado, no.
+    const confirmadas = await ninosSinPerfil({
+      countryScope: null,
+      soloLgs: true,
+      buscar: `NP-${marca}`,
+    });
+    expect(confirmadas.map((n) => n.childPersonId)).toContain(childPersonId);
+    expect(confirmadas[0]?.fechaAprobacion).not.toBeNull();
+    const creados = await ninosSinPerfil({
+      countryScope: null,
+      soloLgs: true,
+      perfil: "CREADO",
+      buscar: `NP-${marca}`,
+    });
+    expect(creados).toHaveLength(0);
     // Fuera de su país no se ve.
     const ajeno = await ninosSinPerfil({ countryScope: ["CL"], buscar: `NP-${marca}` });
     expect(ajeno).toHaveLength(0);

@@ -298,7 +298,7 @@ const SECCIONES_BASE: {
     hijos: [
       { etiqueta: "Kids", permiso: PERMISOS.MENU_KIDS },
       { etiqueta: "Contratos", permiso: PERMISOS.MENU_CONTRATOS },
-      { etiqueta: "Gestión de Reservas", permiso: PERMISOS.MENU_RESERVAS },
+      { etiqueta: "Usuarios Nuevos", permiso: PERMISOS.MENU_RESERVAS },
     ],
   },
   {

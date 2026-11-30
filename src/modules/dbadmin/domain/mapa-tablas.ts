@@ -49,7 +49,7 @@ export const MAPA_TABLAS: Record<string, EntradaMapa> = {
   contracts_contract: {
     tema: "Contratos y matrícula",
     para: "Contratos: titular, niño, país, curso, inicio y fin, estado y N° de LGS.",
-    pantalla: "Operación › Contratos y Gestión de Reservas",
+    pantalla: "Operación › Contratos y Usuarios Nuevos",
   },
   contracts_onhold: {
     tema: "Contratos y matrícula",
