@@ -139,6 +139,8 @@ export interface EntregaLibro {
   attempt: number;
   text: string;
   submitted_at: string;
+  /** Hora en que la PLATAFORMA la registró: solo viaja del servidor al libro. */
+  received_at?: string;
 }
 
 /** Lee `lgs-<nivel>-projects-v1` y descarta lo que no tiene la forma del contrato. */
@@ -446,4 +448,32 @@ export function resumenEvaluacionesLibro(valor: string | null | undefined): Unid
       recompensa: hecho(premios[String(u)], "delivered"),
     };
   });
+}
+
+/**
+ * Suma a `lgs-<nivel>-projects-v1` lo que el servidor NO aceptó: el libro lo lee para decir la
+ * verdad ("no pudimos registrar tu entrega") y el texto vuelve a su borrador (un niño no pierde
+ * lo que escribió). Un borrador que ya tiene contenido no se pisa.
+ */
+export function conRechazos(
+  proyectos: string,
+  rechazadas: readonly { submission_id: string; unit: number; text: string; motivo: string }[],
+): string {
+  if (rechazadas.length === 0) return proyectos;
+  const o = JSON.parse(proyectos) as {
+    drafts: Record<string, string>;
+    rejected?: { submission_id: string; unit: number; reason: string }[];
+  };
+  o.rejected = rechazadas.map((r) => ({
+    submission_id: r.submission_id,
+    unit: r.unit,
+    reason: r.motivo,
+  }));
+  for (const r of rechazadas) {
+    const k = String(r.unit);
+    if (["1", "2", "3", "4"].includes(k) && (o.drafts[k] ?? "").trim() === "") {
+      o.drafts[k] = r.text.slice(0, LARGO_MAXIMO_PROYECTO);
+    }
+  }
+  return JSON.stringify(o);
 }

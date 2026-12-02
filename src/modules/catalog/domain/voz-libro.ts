@@ -32,7 +32,7 @@ export function esPersonajeVoz(v: unknown): v is PersonajeVoz {
  * biblioteca de ElevenLabs (inglés americano, voces de personaje):
  *  - la guía, la que pidió el negocio;
  *  - Simba (la perrita): enérgica y aventurera;
- *  - Rooky: un niño alegre ("I am happy");
+ *  - Rocky (mapache, clave interna ROOKY): un niño alegre ("I am happy");
  *  - Dodo (el pájaro que canta): aguda y saltarina.
  * Cambiar una voz exige regenerar los audios de ese personaje.
  */
@@ -55,7 +55,7 @@ export const VOZ_PERSONAJE: Record<
   ROOKY: {
     voiceId: "XjGYkUkzth8BPs29fmcV",
     voz: "Teddy Twinkle – Cute Cartoon",
-    etiqueta: "Rooky",
+    etiqueta: "Rocky",
     imagen: "rooky",
   },
   DODO: {
@@ -152,21 +152,28 @@ export function frasesDelLibro(html: string): FraseLibro[] {
     typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
 
   if (D !== null && Array.isArray(D["pages"])) {
+    // Libros corregidos: `D.audio` es la lista EXPLÍCITA de lo que se dice (texto y quién).
+    for (const a of lista(D["audio"])) {
+      const e = obj(a);
+      add(e["texto"], QUIEN[String(e["who"])] ?? "GUIA");
+    }
     // JUNIOR: primero lo que dicen los personajes.
     for (const p of lista(D["pages"])) {
       const pagina = obj(p);
       add(pagina["lead"], QUIEN[String(pagina["who"])] ?? "GUIA");
     }
     for (const u of lista(D["units"])) {
-      const intro = obj(u)["intro"];
-      if (typeof intro !== "string") continue;
+      const unidad = obj(u);
+      const intro = unidad["intro"];
+      // Con diálogo (`dialog`) la escena larga ya no se narra: lo dicen las líneas de `D.audio`.
+      if (typeof intro !== "string" || Array.isArray(unidad["dialog"])) continue;
       add(intro);
       // La escena de la unidad la dice frase por frase (mismo corte que el libro).
       for (const linea of intro.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? []) add(linea);
     }
     for (const p of lista(D["pages"])) {
       const pagina = obj(p);
-      add(pagina["say"]);
+      if (!Array.isArray(pagina["sayLetters"])) add(pagina["say"]);
       for (const c of lista(pagina["cards"])) add(lista(c)[1]);
     }
   }
