@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { descargarCsv } from "@/ui/csv";
 import { hora24 } from "@/ui/fecha-local";
 import { referenciaHoraria } from "@/ui/hora-paises";
+import { inscritosDe, textoCupoLargo } from "@/ui/inscritos";
 import { COLOR_NEUTRO, PAIS_CORTO, type AgendaSesion, type ColorCampania } from "./agenda-comun";
 import type { AccionAgenda } from "./QuitarEventoModal";
 
@@ -237,6 +238,8 @@ export function AgendaDia(props: {
         "País del salón",
         "Advisor",
         "Inscritos",
+        "En reserva",
+        "Cupo ocupado",
         "Cupo",
         "Asistieron",
         "Registrada",
@@ -256,6 +259,8 @@ export function AgendaDia(props: {
           s.salon,
           PAIS_CORTO[s.pais] ?? s.pais,
           s.guia ?? "",
+          inscritosDe(s.ocupados, s.enReserva ?? 0),
+          s.enReserva ?? 0,
           s.ocupados,
           s.cupo,
           s.asistieron,
@@ -494,9 +499,9 @@ export function AgendaDia(props: {
                           }}
                         >
                           <span>
-                            Inscritos:{" "}
+                            {/* Reservas aparte: ocupan cupo pero no tienen asistencia. */}
                             <strong style={{ color: s.ocupados >= s.cupo ? "#c62828" : "inherit" }}>
-                              {s.ocupados}/{s.cupo}
+                              {textoCupoLargo(s.ocupados, s.enReserva ?? 0, s.cupo)}
                             </strong>
                           </span>
                           <span>

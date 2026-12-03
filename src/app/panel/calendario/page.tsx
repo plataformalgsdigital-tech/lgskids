@@ -11,6 +11,7 @@ import {
 } from "react";
 import { apiFetch } from "@/ui/api-fetch";
 import { fechaLocal, hora24, horaLocal } from "@/ui/fecha-local";
+import { textoCupoCorto, textoCupoLargo } from "@/ui/inscritos";
 import { usePermisos } from "@/ui/permisos";
 import {
   COLOR_NEUTRO,
@@ -633,7 +634,7 @@ function CalendarioSalones({
                         type="button"
                         key={s.id}
                         onClick={() => setSesionAbierta(s.id)}
-                        title={`${s.campania} · ${s.horaLocal} · ${s.cursoTipo} · ${s.salon} · ${s.guia ?? "sin guía"} · ${s.ocupados}/${s.cupo}`}
+                        title={`${s.campania} · ${s.horaLocal} · ${s.cursoTipo} · ${s.salon} · ${s.guia ?? "sin guía"} · ${textoCupoLargo(s.ocupados, s.enReserva ?? 0, s.cupo)}`}
                         style={{
                           width: "100%",
                           textAlign: "left",
@@ -659,7 +660,8 @@ function CalendarioSalones({
                         </span>
                         <span style={{ ...linea, opacity: 0.85 }}>{s.guia ?? "Sin guía"}</span>
                         <span style={{ ...linea, opacity: 0.85 }}>
-                          👥 {s.ocupados}/{s.cupo} · ✓ {s.asistieron}
+                          👥 {textoCupoCorto(s.ocupados, s.enReserva ?? 0, s.cupo)} · ✓{" "}
+                          {s.asistieron}
                         </span>
                       </button>
                     );
@@ -837,7 +839,7 @@ function CalendarioSalones({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {s.ocupados}/{s.cupo} →
+                        {textoCupoCorto(s.ocupados, s.enReserva ?? 0, s.cupo)} →
                       </span>
                     </button>
                   );

@@ -338,9 +338,10 @@ export async function exigirReporteDesdeSesion(input: {
     throw new ForbiddenError("Solo puedes reportar casos de tus propias sesiones.");
   }
   const enLista = await queryOne<{ ok: boolean }>(
-    // Su salón (no en un CLUB: es de inscritos), o agendado en ESTA sesión.
+    // Su salón (no en un CLUB: es de inscritos), o agendado en ESTA sesión. Solo
+    // matrícula ACTIVA: la RESERVADA no está en clase hasta aprobar (2026-12-03).
     `SELECT true AS ok FROM enrollment_enrollment
-      WHERE classroom_id = $1 AND child_person_id = $2 AND estado IN ('ACTIVA', 'RESERVADA')
+      WHERE classroom_id = $1 AND child_person_id = $2 AND estado = 'ACTIVA'
         AND NOT $4::boolean
      UNION ALL
      SELECT true FROM scheduling_agendado

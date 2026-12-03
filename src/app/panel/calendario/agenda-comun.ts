@@ -21,7 +21,10 @@ export interface AgendaSesion {
   cursoTipo: string;
   campania: string;
   cupo: number;
+  /** Lo que ocupa el cupo: inscritos + en reserva (ver `src/ui/inscritos.ts`). */
   ocupados: number;
+  /** Reservas sin aprobar: ocupan cupo, sin asistencia. Welcome y admin no traen. */
+  enReserva?: number;
   guia: string | null;
   guiaUserId: string | null;
   startsAt: string;

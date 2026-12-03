@@ -199,7 +199,12 @@ export {
 } from "./application/link-club";
 export type { LinkClub } from "./application/link-club";
 export { DIAS_SEMANA } from "./domain/link-club";
-export { SQL_LINK_CLUB, SQL_EN_LISTA } from "./infrastructure/scheduling-repository";
+export {
+  SQL_LINK_CLUB,
+  SQL_EN_LISTA,
+  SQL_INSCRITOS,
+  SQL_EN_RESERVA,
+} from "./infrastructure/scheduling-repository";
 export { sesionesServicio } from "./application/servicio";
 export type { SesionServicio, EstadoSesionServicio } from "./application/servicio";
 export {

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { apiFetch } from "@/ui/api-fetch";
+import { textoInscritos } from "@/ui/inscritos";
 import { Personaje } from "@/ui/Personaje";
 
 /**
@@ -39,10 +40,19 @@ interface Tablero {
     salon: string;
     tipo: string;
     startsAt: string;
+    /** Contrato aprobado + agendados: la lista a la que se pasa asistencia. */
     inscritos: number;
+    /** Reservas sin aprobar: ocupan cupo, sin asistencia. */
+    enReserva: number;
     marcadas: number;
   }[];
-  sesionesSinMarcar: { sessionId: string; salon: string; fecha: string; inscritos: number }[];
+  sesionesSinMarcar: {
+    sessionId: string;
+    salon: string;
+    fecha: string;
+    inscritos: number;
+    enReserva: number;
+  }[];
 }
 
 const tarjeta: CSSProperties = {
@@ -296,7 +306,7 @@ export default function TableroPage() {
                       {c.tipo === "CLUB" && " (club)"}
                     </span>
                     <span style={{ fontSize: "0.78rem", color: "var(--texto-suave)" }}>
-                      {c.inscritos} niños ·{" "}
+                      {textoInscritos(c.inscritos, c.enReserva)} ·{" "}
                       <b style={{ color: completa ? "#1b5e20" : "var(--texto-suave)" }}>
                         {completa ? "asistencia marcada" : `${String(c.marcadas)} marcadas`}
                       </b>

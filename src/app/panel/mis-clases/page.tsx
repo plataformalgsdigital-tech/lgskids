@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { apiFetch } from "@/ui/api-fetch";
+import { textoCupoCorto, textoCupoLargo } from "@/ui/inscritos";
 
 interface Sesion {
   id: string;
@@ -16,6 +17,7 @@ interface Sesion {
   campania: string;
   cupo: number;
   ocupados: number;
+  enReserva?: number;
 }
 
 const MESES = [
@@ -203,7 +205,7 @@ export default function MisClasesPage() {
                   <Link
                     key={s.id}
                     href={`/panel/calendario/${s.classroomId}/sesion/${s.id}`}
-                    title={`${s.horaLocal} · ${s.salon} · ${s.ocupados}/${s.cupo}`}
+                    title={`${s.horaLocal} · ${s.salon} · ${textoCupoLargo(s.ocupados, s.enReserva ?? 0, s.cupo)}`}
                     style={{
                       display: "block",
                       background: color.bg,
@@ -324,7 +326,7 @@ export default function MisClasesPage() {
                       {s.cursoTipo === "JUNIOR" ? "Jr" : "Yg"})
                     </span>
                     <span style={{ fontSize: "0.8rem", color: "var(--texto-suave)" }}>
-                      {s.ocupados}/{s.cupo} →
+                      {textoCupoCorto(s.ocupados, s.enReserva ?? 0, s.cupo)} →
                     </span>
                   </Link>
                 ))}
