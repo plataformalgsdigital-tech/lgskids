@@ -40,6 +40,7 @@ export {
   materialSubirHandler,
   materialEliminarHandler,
   materialVerHandler,
+  materialBorradorHandler,
   respuestaMaterial,
 } from "./api/handlers";
 export {

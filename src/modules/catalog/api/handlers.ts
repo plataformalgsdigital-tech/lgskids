@@ -16,11 +16,14 @@ import { getHotspots, setHotspots } from "../application/hotspots";
 import {
   TAMANO_MAXIMO_MATERIAL,
   archivoDeMaterial,
+  descartarBorrador,
   eliminarMaterial,
+  publicarBorrador,
   estadoMaterial,
   subirMaterial,
   tipoMaterialValido,
   type ArchivoMaterial,
+  type MaterialResumen,
 } from "../application/material";
 import {
   CLAVE_AUTORIZACIONES_LIBRO,
@@ -498,22 +501,29 @@ export const materialEstadoHandler = handlerWithAuth(async (_request, auth) => {
         Object.entries(cursos).map(async ([curso, filas]) => [
           curso,
           await Promise.all(
-            filas.map(async (f) => ({
-              ...f,
-              interactivo:
-                f.interactivo === null
+            filas.map(async (f) => {
+              const voces = await vocesParaLibro(curso, f.nivel);
+              const conCaja = (libro: MaterialResumen | null) =>
+                libro === null
                   ? null
                   : {
-                      ...f.interactivo,
+                      ...libro,
                       // La URL con la versión del puente (ver `VERSION_PUENTE`).
-                      url: urlLibroConPuente(`/api/catalog/material/${f.interactivo.id}`),
-                      videosBase: baseVideosLibro(f.interactivo.id),
-                      voces: await vocesParaLibro(curso, f.nivel),
+                      url: urlLibroConPuente(`/api/catalog/material/${libro.id}`),
+                      videosBase: baseVideosLibro(libro.id),
+                      voces,
                       // Vista previa del equipo y del advisor: TODAS las unidades de ESTE
                       // libro, ni una más (si sobra una, el libro descarta la lista).
                       autorizacion: autorizacionPreviaDelLibro(curso, f.nivel),
-                    },
-            })),
+                    };
+              return {
+                ...f,
+                interactivo: conCaja(f.interactivo),
+                // El libro EN REVISIÓN se abre igual que el vigente: misma caja,
+                // mismos videos y voces del nivel. Así se revisa lo que verá el niño.
+                borradores: { ...f.borradores, interactivo: conCaja(f.borradores.interactivo) },
+              };
+            }),
           ),
         ]),
       ),
@@ -553,8 +563,43 @@ export const materialSubirHandler = handlerWithAuth(async (request, auth) => {
     parada: paradaDeForm(textoForm(form, "parada")),
     nombreOriginal: archivo.name,
     bytes: Buffer.from(await archivo.arrayBuffer()),
+    // revisar=1: queda EN REVISIÓN y el vigente sigue intacto hasta publicarlo.
+    borrador: textoForm(form, "revisar") === "1",
   });
   return json(r, { status: 201 });
+});
+
+const borradorSchema = z.object({
+  accion: z.enum(["publicar", "descartar"]),
+  tipo: z.string(),
+  curso: z.string(),
+  nivel: z.string(),
+  parada: z.number().int().nullable().optional(),
+});
+
+/**
+ * POST /api/catalog/material/borrador — { accion: publicar|descartar, tipo, curso,
+ * nivel, parada? }. Publicar reemplaza al vigente por el que se revisó; descartar
+ * lo borra y deja el vigente como estaba.
+ */
+export const materialBorradorHandler = handlerWithAuth(async (request, auth) => {
+  const profile = await getAccessProfile(auth.userId);
+  profile.requirePermission(PERMISOS.CATALOGO_GESTIONAR);
+  profile.requireOpcion("op.mant.material_subir");
+  const body = borradorSchema.parse(await request.json().catch(() => ({})));
+  if (!tipoMaterialValido(body.tipo)) {
+    throw new ValidationError("Tipo inválido: 'interactivo', 'imprimible' o 'actividades'.");
+  }
+  const casilla = {
+    actorUserId: auth.userId,
+    tipo: body.tipo,
+    curso: body.curso,
+    nivel: body.nivel,
+    parada: body.parada ?? null,
+  };
+  return json(
+    body.accion === "publicar" ? await publicarBorrador(casilla) : await descartarBorrador(casilla),
+  );
 });
 
 /**
