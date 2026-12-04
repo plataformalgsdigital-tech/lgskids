@@ -201,7 +201,7 @@ export async function generarVocesLibro(input: {
     for (const v of pendientes) {
       const voz = VOZ_PERSONAJE[v.personaje];
       try {
-        const mp3 = await sintetizador.sintetizar(v.texto, voz.voiceId);
+        const mp3 = await sintetizador.sintetizar(v.texto, voz.voiceId, voz.ajustes);
         const { id: fileId } = await subirArchivo({
           actorUserId: input.actorUserId,
           nombreOriginal: `${v.clave}.mp3`,

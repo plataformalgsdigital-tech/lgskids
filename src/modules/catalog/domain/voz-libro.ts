@@ -36,33 +36,52 @@ export function esPersonajeVoz(v: unknown): v is PersonajeVoz {
  *  - Dodo (el pájaro que canta): aguda y saltarina.
  * Cambiar una voz exige regenerar los audios de ese personaje.
  */
+/**
+ * Ajustes de ElevenLabs (`voice_settings`) con que se genera cada personaje.
+ * Sin ellos sale la voz "neutra" por defecto; el negocio pidió voces ALEGRES
+ * (2026-12-03). `stability` baja = más variación emocional (por debajo de ~0,3 se
+ * vuelve inestable); `style` sube la expresividad del personaje. Cambiarlos exige
+ * regenerar sus audios ("↻" en Voces del libro): lo generado no se rehace solo.
+ */
+export interface AjustesVoz {
+  stability: number;
+  similarity_boost: number;
+  style: number;
+  use_speaker_boost: boolean;
+}
+
 export const VOZ_PERSONAJE: Record<
   PersonajeVoz,
-  { voiceId: string; voz: string; etiqueta: string; imagen: string }
+  { voiceId: string; voz: string; etiqueta: string; imagen: string; ajustes: AjustesVoz }
 > = {
   GUIA: {
     voiceId: "vGfq3y2g8QTWjuUhrNYc",
     voz: "Yuria – Expressive, Playful, Witty",
     etiqueta: "Guía (Emma)",
     imagen: "guide",
+    // La guía da instrucciones: alegre pero clara, la más estable de las cuatro.
+    ajustes: { stability: 0.45, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true },
   },
   SIMBA: {
     voiceId: "iukn3a1vSSNFmdi5NZS4",
     voz: "Paula Paw – Energetic and Adventurous",
     etiqueta: "Simba",
     imagen: "simba",
+    ajustes: { stability: 0.35, similarity_boost: 0.8, style: 0.55, use_speaker_boost: true },
   },
   ROOKY: {
     voiceId: "XjGYkUkzth8BPs29fmcV",
     voz: "Teddy Twinkle – Cute Cartoon",
     etiqueta: "Rocky",
     imagen: "rooky",
+    ajustes: { stability: 0.35, similarity_boost: 0.8, style: 0.5, use_speaker_boost: true },
   },
   DODO: {
     voiceId: "VE5rsMNTeE1frCCSXNIC",
     voz: "Berty – Pitchy, Dynamic and Bouncy",
     etiqueta: "Dodo",
     imagen: "dodo",
+    ajustes: { stability: 0.32, similarity_boost: 0.8, style: 0.6, use_speaker_boost: true },
   },
 };
 

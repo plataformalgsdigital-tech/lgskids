@@ -47,6 +47,7 @@ export async function audioNivelBloqueado(
       const bytes = await sintetizador.sintetizar(
         TEXTO_NIVEL_BLOQUEADO,
         VOZ_PERSONAJE[PERSONAJE[quien]].voiceId,
+        VOZ_PERSONAJE[PERSONAJE[quien]].ajustes,
       );
       await subirArchivo({
         actorUserId,
