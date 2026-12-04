@@ -32,37 +32,56 @@ export function esPersonajeVoz(v: unknown): v is PersonajeVoz {
  * biblioteca de ElevenLabs (inglés americano, voces de personaje):
  *  - la guía, la que pidió el negocio;
  *  - Simba (la perrita): enérgica y aventurera;
- *  - Rooky: un niño alegre ("I am happy");
+ *  - Rocky (mapache, clave interna ROOKY): un niño alegre ("I am happy");
  *  - Dodo (el pájaro que canta): aguda y saltarina.
  * Cambiar una voz exige regenerar los audios de ese personaje.
  */
+/**
+ * Ajustes de ElevenLabs (`voice_settings`) con que se genera cada personaje.
+ * Sin ellos sale la voz "neutra" por defecto; el negocio pidió voces ALEGRES
+ * (2026-12-03). `stability` baja = más variación emocional (por debajo de ~0,3 se
+ * vuelve inestable); `style` sube la expresividad del personaje. Cambiarlos exige
+ * regenerar sus audios ("↻" en Voces del libro): lo generado no se rehace solo.
+ */
+export interface AjustesVoz {
+  stability: number;
+  similarity_boost: number;
+  style: number;
+  use_speaker_boost: boolean;
+}
+
 export const VOZ_PERSONAJE: Record<
   PersonajeVoz,
-  { voiceId: string; voz: string; etiqueta: string; imagen: string }
+  { voiceId: string; voz: string; etiqueta: string; imagen: string; ajustes: AjustesVoz }
 > = {
   GUIA: {
     voiceId: "vGfq3y2g8QTWjuUhrNYc",
     voz: "Yuria – Expressive, Playful, Witty",
     etiqueta: "Guía (Emma)",
     imagen: "guide",
+    // La guía da instrucciones: alegre pero clara, la más estable de las cuatro.
+    ajustes: { stability: 0.45, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true },
   },
   SIMBA: {
     voiceId: "iukn3a1vSSNFmdi5NZS4",
     voz: "Paula Paw – Energetic and Adventurous",
     etiqueta: "Simba",
     imagen: "simba",
+    ajustes: { stability: 0.35, similarity_boost: 0.8, style: 0.55, use_speaker_boost: true },
   },
   ROOKY: {
     voiceId: "XjGYkUkzth8BPs29fmcV",
     voz: "Teddy Twinkle – Cute Cartoon",
-    etiqueta: "Rooky",
+    etiqueta: "Rocky",
     imagen: "rooky",
+    ajustes: { stability: 0.35, similarity_boost: 0.8, style: 0.5, use_speaker_boost: true },
   },
   DODO: {
     voiceId: "VE5rsMNTeE1frCCSXNIC",
     voz: "Berty – Pitchy, Dynamic and Bouncy",
     etiqueta: "Dodo",
     imagen: "dodo",
+    ajustes: { stability: 0.32, similarity_boost: 0.8, style: 0.6, use_speaker_boost: true },
   },
 };
 
@@ -152,21 +171,28 @@ export function frasesDelLibro(html: string): FraseLibro[] {
     typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
 
   if (D !== null && Array.isArray(D["pages"])) {
+    // Libros corregidos: `D.audio` es la lista EXPLÍCITA de lo que se dice (texto y quién).
+    for (const a of lista(D["audio"])) {
+      const e = obj(a);
+      add(e["texto"], QUIEN[String(e["who"])] ?? "GUIA");
+    }
     // JUNIOR: primero lo que dicen los personajes.
     for (const p of lista(D["pages"])) {
       const pagina = obj(p);
       add(pagina["lead"], QUIEN[String(pagina["who"])] ?? "GUIA");
     }
     for (const u of lista(D["units"])) {
-      const intro = obj(u)["intro"];
-      if (typeof intro !== "string") continue;
+      const unidad = obj(u);
+      const intro = unidad["intro"];
+      // Con diálogo (`dialog`) la escena larga ya no se narra: lo dicen las líneas de `D.audio`.
+      if (typeof intro !== "string" || Array.isArray(unidad["dialog"])) continue;
       add(intro);
       // La escena de la unidad la dice frase por frase (mismo corte que el libro).
       for (const linea of intro.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? []) add(linea);
     }
     for (const p of lista(D["pages"])) {
       const pagina = obj(p);
-      add(pagina["say"]);
+      if (!Array.isArray(pagina["sayLetters"])) add(pagina["say"]);
       for (const c of lista(pagina["cards"])) add(lista(c)[1]);
     }
   }

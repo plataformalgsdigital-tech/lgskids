@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { apiFetch } from "@/ui/api-fetch";
+import { inscritosDe } from "@/ui/inscritos";
 import { SesionModal } from "../calendario/SesionModal";
 
 /**
@@ -22,6 +23,7 @@ interface SesionGuia {
   campania: string;
   pais: string;
   ocupados: number;
+  enReserva?: number;
   asistieron: number;
   cerrada: boolean;
   startsAt: string;
@@ -244,7 +246,15 @@ export function AsistenciaGuia({ guiaUserId }: { guiaUserId: string }) {
                       </div>
                     </td>
                     <td style={td}>{TIPO[s.tipo] ?? s.tipo}</td>
-                    <td style={{ ...td, textAlign: "center" }}>{s.ocupados}</td>
+                    <td style={{ ...td, textAlign: "center" }}>
+                      {inscritosDe(s.ocupados, s.enReserva ?? 0)}
+                      {(s.enReserva ?? 0) > 0 && (
+                        <span style={{ color: "var(--texto-suave)", fontSize: "0.78rem" }}>
+                          {" "}
+                          + {s.enReserva} en reserva
+                        </span>
+                      )}
+                    </td>
                     <td style={{ ...td, textAlign: "center" }}>
                       {s.estado === "PROGRAMADA" ? "—" : s.asistieron}
                     </td>

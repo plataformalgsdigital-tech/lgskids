@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { listaDeSesion, marcarAsistencia } from "@/modules/attendance";
 import { crearCampania } from "@/modules/catalog";
 import { listarNinos } from "@/modules/people";
-import { crearSalon } from "@/modules/scheduling";
+import { SQL_EN_LISTA, SQL_EN_RESERVA, SQL_INSCRITOS, crearSalon } from "@/modules/scheduling";
 import { env } from "@/platform/config/env";
 import { closePool } from "@/platform/db/pool";
 import { execute, queryOne } from "@/platform/db/query";
@@ -184,6 +185,39 @@ describe.runIf(RUN)("reserva desde LGS (integración)", () => {
     expect(
       await listarContratos({ countryScope: null, matriculaEstado: "ACTIVA", classroomId }),
     ).toEqual([]);
+  });
+
+  it("la RESERVA ocupa cupo pero no está en la lista ni tiene asistencia", async () => {
+    // 2026-12-03, decisión del negocio: "8 inscritos + 2 en reserva". El cupo
+    // cuenta la reserva; la lista para pasar asistencia, no.
+    const s = await queryOne<{
+      id: string;
+      ocupados: number;
+      inscritos: number;
+      enReserva: number;
+    }>(
+      `SELECT s.id, ${SQL_EN_LISTA("s")} AS ocupados, ${SQL_INSCRITOS("s")} AS inscritos,
+              ${SQL_EN_RESERVA("s")} AS "enReserva"
+         FROM scheduling_session s WHERE s.classroom_id = $1 ORDER BY s.starts_at LIMIT 1`,
+      [classroomId],
+    );
+    expect(s).toMatchObject({ ocupados: 1, inscritos: 0, enReserva: 1 });
+
+    const lista = await listaDeSesion(s?.id ?? "");
+    expect(lista.lista).toEqual([]);
+    expect(lista.sesion.enReserva).toBe(1);
+
+    const nino = await queryOne<{ id: string }>(
+      `SELECT child_person_id AS id FROM enrollment_enrollment WHERE classroom_id = $1`,
+      [classroomId],
+    );
+    await expect(
+      marcarAsistencia({
+        actorUserId: ACTOR,
+        sessionId: s?.id ?? "",
+        marcas: [{ childPersonId: nino?.id ?? "", estado: "PRESENTE" }],
+      }),
+    ).rejects.toThrow(/no pertenece a la lista/);
   });
 
   it("LGS puede preguntar si el niño está tomando el programa", async () => {

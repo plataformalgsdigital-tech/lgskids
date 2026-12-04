@@ -19,7 +19,7 @@ import {
   type PersonajeVoz,
 } from "../domain/voz-libro";
 import { ErrorElevenLabs, getSintetizador } from "../infrastructure/elevenlabs";
-import { claveMaterial, materialVigente } from "./material";
+import { claveMaterial, libroEnRevision, materialVigente } from "./material";
 
 /**
  * VOCES DEL LIBRO (2026-10-28): los audios de ElevenLabs de cada libro
@@ -59,6 +59,18 @@ export interface Intervencion {
   activo: boolean;
 }
 
+/**
+ * El libro del que salen las frases: el que se está REVISANDO, si hay uno, y si no
+ * el vigente. Así las voces del libro nuevo se generan y escuchan ANTES de
+ * publicarlo; las del vigente no se pierden (no se borra ninguna frase).
+ */
+async function libroParaVoces(curso: string, nivel: string) {
+  const enRevision = await libroEnRevision(curso, nivel);
+  if (enRevision !== null) return { ...enRevision, enRevision: true };
+  const vigente = await materialVigente("interactivo", curso, nivel);
+  return vigente === null ? null : { ...vigente, enRevision: false };
+}
+
 /** Libros en generación en ESTE proceso: la pantalla lo muestra y no se duplica. */
 const generando = new Set<string>();
 
@@ -72,11 +84,12 @@ export async function estadoVocesLibro(curso: string, nivel: string) {
       [curso, nivel],
     ),
     listarIntervenciones(curso, nivel),
-    materialVigente("interactivo", curso, nivel),
+    libroParaVoces(curso, nivel),
   ]);
   const cuenta = (e: VozLibro["estado"]) => voces.filter((v) => v.estado === e).length;
   return {
-    libro: libro === null ? null : { id: libro.id, nombre: libro.nombre },
+    libro:
+      libro === null ? null : { id: libro.id, nombre: libro.nombre, enRevision: libro.enRevision },
     configurado: getSintetizador() !== null,
     modelo: getSintetizador()?.modelo ?? null,
     generando: generando.has(clave),
@@ -107,7 +120,7 @@ export async function prepararVocesLibro(input: {
   nivel: string;
 }): Promise<{ nuevas: number; total: number }> {
   claveMaterial(input.curso, input.nivel);
-  const libro = await materialVigente("interactivo", input.curso, input.nivel);
+  const libro = await libroParaVoces(input.curso, input.nivel);
   if (libro === null) {
     throw new ConflictError("Este nivel todavía no tiene libro interactivo cargado.");
   }
@@ -188,7 +201,7 @@ export async function generarVocesLibro(input: {
     for (const v of pendientes) {
       const voz = VOZ_PERSONAJE[v.personaje];
       try {
-        const mp3 = await sintetizador.sintetizar(v.texto, voz.voiceId);
+        const mp3 = await sintetizador.sintetizar(v.texto, voz.voiceId, voz.ajustes);
         const { id: fileId } = await subirArchivo({
           actorUserId: input.actorUserId,
           nombreOriginal: `${v.clave}.mp3`,

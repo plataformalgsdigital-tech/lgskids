@@ -1,4 +1,5 @@
 import { env } from "@/platform/config/env";
+import type { AjustesVoz } from "../domain/voz-libro";
 
 /**
  * Texto → voz con ElevenLabs (2026-10-28). Solo lo usa la generación de las
@@ -16,7 +17,8 @@ const TIEMPO_MAXIMO_MS = 60_000;
 export interface Sintetizador {
   /** El modelo con que se generan (queda guardado con cada audio). */
   readonly modelo: string;
-  sintetizar(texto: string, voiceId: string): Promise<Buffer>;
+  /** `ajustes` = el tono del personaje; sin ellos, los de la voz por defecto. */
+  sintetizar(texto: string, voiceId: string, ajustes?: AjustesVoz): Promise<Buffer>;
 }
 
 /**
@@ -40,7 +42,7 @@ class ElevenLabs implements Sintetizador {
     readonly modelo: string,
   ) {}
 
-  async sintetizar(texto: string, voiceId: string): Promise<Buffer> {
+  async sintetizar(texto: string, voiceId: string, ajustes?: AjustesVoz): Promise<Buffer> {
     let r: Response;
     try {
       r = await fetch(`${URL_API}/${encodeURIComponent(voiceId)}?output_format=${FORMATO}`, {
@@ -50,7 +52,11 @@ class ElevenLabs implements Sintetizador {
           "Content-Type": "application/json",
           Accept: "audio/mpeg",
         },
-        body: JSON.stringify({ text: texto, model_id: this.modelo }),
+        body: JSON.stringify({
+          text: texto,
+          model_id: this.modelo,
+          ...(ajustes === undefined ? {} : { voice_settings: ajustes }),
+        }),
         signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
       });
     } catch (e) {

@@ -1,10 +1,28 @@
 {
-  // Identidad visual del workspace KIDS2026: barra superior VERDE
-  // (verde del logo LGS Kids) para diferenciarlo de MOSAICO y LGS.
+  // Identidad visual del workspace KIDS2026: BORDES verdes (verde del logo
+  // LGS Kids) —superior, lateral e inferior— para diferenciarlo de MOSAICO
+  // y LGS cuando hay varias ventanas abiertas.
   "workbench.colorCustomizations": {
+    // Superior
     "titleBar.activeBackground": "#8bc34a",
     "titleBar.activeForeground": "#1b2a10",
     "titleBar.inactiveBackground": "#6b9c37",
-    "titleBar.inactiveForeground": "#1b2a10"
-  }
+    "titleBar.inactiveForeground": "#1b2a10",
+    // Lateral: solo la barra de actividad (el borde). El explorador y el área
+    // de trabajo se quedan con los colores del tema.
+    "activityBar.background": "#8bc34a",
+    "activityBar.foreground": "#1b2a10",
+    "activityBar.inactiveForeground": "#1b2a10aa",
+    "activityBar.activeBorder": "#1b2a10",
+    "activityBarBadge.background": "#1b2a10",
+    "activityBarBadge.foreground": "#ffffff",
+    // Inferior: barra de estado
+    "statusBar.background": "#8bc34a",
+    "statusBar.foreground": "#1b2a10",
+    "statusBar.noFolderBackground": "#8bc34a",
+    "statusBarItem.hoverBackground": "#7cb342",
+    "statusBarItem.remoteBackground": "#6b9c37",
+    "statusBarItem.remoteForeground": "#1b2a10"
+  },
+  "compile-hero.disable-compile-files-on-did-save-code": false
 }

@@ -50,18 +50,38 @@ export const SALA_ZOOM = `COALESCE(NULLIF(TRIM(gg.zoom_url), ''), cl.meeting_url
 export const SQL_LINK_CLUB = (alias: string) =>
   `(SELECT NULLIF(TRIM(lc.link), '') FROM scheduling_link_club lc WHERE lc.id = ${alias}.link_club_id)`;
 
+/** Matrículas del salón de la sesión `alias` en esos estados (0 en un CLUB: es de inscritos). */
+const matriculasDeSesion = (alias: string, estados: string) =>
+  `(CASE WHEN ${alias}.tipo = 'CLUB' THEN 0 ELSE
+      (SELECT count(*) FROM enrollment_enrollment e
+        WHERE e.classroom_id = ${alias}.classroom_id AND e.estado IN (${estados})) END)`;
+
+/** Agendados en la sesión `alias` (salón + instante): clubes inscritos, recuperaciones. */
+const agendadosDeSesion = (alias: string) =>
+  `(SELECT count(*) FROM scheduling_agendado ag
+     WHERE ag.classroom_id = ${alias}.classroom_id AND ag.starts_at = ${alias}.starts_at
+       AND ag.estado = 'ACTIVA')`;
+
 /**
- * Cuántos niños hay en la LISTA de la sesión `alias`: los matriculados de su
- * salón —salvo en un CLUB, que es SOLO de inscritos (2026-10-29)— más los
- * agendados en ella (salón + instante). Es también lo que ocupa su cupo.
+ * Lo que OCUPA el cupo de la sesión `alias`: los matriculados de su salón
+ * —ACTIVA y RESERVADA: la reserva retiene cupo— (salvo en un CLUB, que es SOLO
+ * de inscritos, 2026-10-29) más los agendados en ella (salón + instante).
+ * NO es la lista para pasar asistencia: la reserva no está en clase hasta que
+ * se apruebe su contrato (ver `SQL_INSCRITOS` y `SQL_EN_RESERVA`).
  */
 export const SQL_EN_LISTA = (alias: string) =>
-  `((CASE WHEN ${alias}.tipo = 'CLUB' THEN 0 ELSE
-      (SELECT count(*) FROM enrollment_enrollment e
-        WHERE e.classroom_id = ${alias}.classroom_id AND e.estado IN ('ACTIVA', 'RESERVADA')) END)
-    + (SELECT count(*) FROM scheduling_agendado ag
-        WHERE ag.classroom_id = ${alias}.classroom_id AND ag.starts_at = ${alias}.starts_at
-          AND ag.estado = 'ACTIVA'))::int`;
+  `(${matriculasDeSesion(alias, "'ACTIVA', 'RESERVADA'")} + ${agendadosDeSesion(alias)})::int`;
+
+/**
+ * INSCRITOS de la sesión `alias` (2026-12-03): la lista a la que se le pasa
+ * asistencia —matrícula ACTIVA (contrato aprobado) más agendados—, la misma que
+ * `getRosterConPais`. `SQL_EN_LISTA` = `SQL_INSCRITOS` + `SQL_EN_RESERVA`.
+ */
+export const SQL_INSCRITOS = (alias: string) =>
+  `(${matriculasDeSesion(alias, "'ACTIVA'")} + ${agendadosDeSesion(alias)})::int`;
+
+/** Matrículas RESERVADAS del salón de la sesión `alias`: ocupan cupo, sin asistencia. */
+export const SQL_EN_RESERVA = (alias: string) => `${matriculasDeSesion(alias, "'RESERVADA'")}::int`;
 
 /** Sala de UNA sesión `s`: su link de Club y, si no tiene, `SALA_ZOOM`. */
 const SALA_SESION = `COALESCE(${SQL_LINK_CLUB("s")}, ${SALA_ZOOM})`;
@@ -630,7 +650,10 @@ export interface AgendaItem {
   cursoTipo: string;
   campania: string;
   cupo: number;
+  /** Lo que ocupa el cupo: inscritos + en reserva. */
   ocupados: number;
+  /** Reservas (contrato sin aprobar): ocupan cupo, sin asistencia. Inscritos = ocupados − enReserva. */
+  enReserva: number;
   guia: string | null;
   /** El guía EFECTIVO de la sesión (para filtrar por advisor). */
   guiaUserId: string | null;
@@ -696,7 +719,7 @@ export async function agendaSesiones(
                  COALESCE(s.alcance_pais, 'Todos los países'),
                  COALESCE(acl.nombre, 'Todos los salones')),
               'curso', s.alcance_curso) END AS alcance,
-            ${SQL_EN_LISTA("s")} AS ocupados,
+            ${SQL_EN_LISTA("s")} AS ocupados, ${SQL_EN_RESERVA("s")} AS "enReserva",
             (SELECT count(*) FROM attendance_attendance a
               WHERE a.session_id = s.id AND a.estado = 'PRESENTE')::int AS asistieron
        FROM scheduling_session s

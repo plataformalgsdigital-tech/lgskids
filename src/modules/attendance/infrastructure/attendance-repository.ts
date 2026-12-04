@@ -1,6 +1,11 @@
 import type { PoolClient } from "pg";
 import { SQL_SECUENCIA_LECCIONES } from "@/modules/catalog";
-import { SQL_LINK_CLUB, SQL_ORDINAL_CLASE, SQL_SESION_CANCELADA } from "@/modules/scheduling";
+import {
+  SQL_EN_RESERVA,
+  SQL_LINK_CLUB,
+  SQL_ORDINAL_CLASE,
+  SQL_SESION_CANCELADA,
+} from "@/modules/scheduling";
 import { execute, queryOne, queryRows } from "@/platform/db/query";
 import { newId } from "@/platform/ids";
 
@@ -33,6 +38,8 @@ export interface SessionInfo {
   campania: string | null;
   cursoTipo: string | null;
   cupo: number;
+  /** Reservas del salón (contrato sin aprobar): ocupan cupo, no están en la lista. */
+  enReserva: number;
   /**
    * La lección que toca en esta sesión, DERIVADA: la sesión N del curso es la
    * N-ésima lección del catálogo Curso de ese tipo, en el orden de los niveles
@@ -115,6 +122,7 @@ export async function getSessionInfo(sessionId: string): Promise<SessionInfo | n
             (s.guia_user_id IS NOT NULL
               AND s.guia_user_id IS DISTINCT FROM cl.guia_user_id) AS "guiaSoloEstaSesion",
             ${SALA_ZOOM} AS "meetingUrl", COALESCE(s.limite_usuarios, cl.cupo) AS cupo,
+            ${SQL_EN_RESERVA("s")} AS "enReserva",
             -- Club UNO para varios salones: a quién es, en vez del salón anfitrión.
             CASE WHEN s.abierto THEN concat_ws(' · ',
                    COALESCE(ac.nombre, 'Todas las campañas'),

@@ -19,6 +19,7 @@ import {
   clavesLibro,
   clavesQueGuarda,
   clavesSoloLectura,
+  conRechazos,
   contextoAlumno,
   contextoPasaporteRookie,
   leerProyectosLibro,
@@ -240,6 +241,7 @@ export async function datosLibroParaAlumno(
         attempt: e.intento,
         text: e.texto,
         submitted_at: e.enviadoEn ?? e.recibidoEn.toISOString(),
+        received_at: e.recibidoEn.toISOString(),
       })),
     }),
     [k.revisiones]: revisionesParaLibro({
@@ -328,6 +330,8 @@ export async function sincronizarLibroAlumno(input: {
     const alumno = await alumnoDeNino(childPersonId, tx);
     let registradas: EntregaLibro[] = [];
     let rechazadas: { submission_id: string; motivo: string }[] = [];
+    let detalleRechazadas: { submission_id: string; unit: number; text: string; motivo: string }[] =
+      [];
     const enviado = input.datos[k.proyectos];
     if (alumno !== null && enviado !== undefined) {
       const { entregas } = leerProyectosLibro(enviado, curso, nivel, alumno.id);
@@ -360,11 +364,28 @@ export async function sincronizarLibroAlumno(input: {
       }
       registradas = plan.aRegistrar;
       rechazadas = plan.rechazadas;
+      detalleRechazadas = plan.rechazadas.flatMap((r) => {
+        const e = entregas.find((x) => x.submission_id === r.submission_id);
+        return e
+          ? [{ submission_id: r.submission_id, unit: e.unit, text: e.text, motivo: r.motivo }]
+          : [];
+      });
     }
+    const datosBase = await datosLibroParaAlumno(childPersonId, curso, nivel, tx);
+    const actual = datosBase.inyectar[k.proyectos];
     return {
       registradas,
       rechazadas,
-      datos: await datosLibroParaAlumno(childPersonId, curso, nivel, tx),
+      datos:
+        detalleRechazadas.length > 0 && typeof actual === "string"
+          ? {
+              ...datosBase,
+              inyectar: {
+                ...datosBase.inyectar,
+                [k.proyectos]: conRechazos(actual, detalleRechazadas),
+              },
+            }
+          : datosBase,
     };
   });
 

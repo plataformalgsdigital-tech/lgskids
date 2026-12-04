@@ -312,7 +312,16 @@ opciones[], correcta}] }] }`). El campo `quiz` de la API es JSON libre: cada edi
   aprobar contrato con salón, cambio académico): cupo con `FOR UPDATE`
   (sin carreras), tipo de curso validado, una ACTIVA por contrato.
   Cambio académico: cierra con motivo (historial) + crea nueva validando
-  cupo, en una transacción. La cascada de inactivar contrato CANCELA la
+  cupo, en una transacción.
+  **Reserva ≠ inscrito (2026-12-03, decisión del negocio)**: la matrícula
+  RESERVADA (contrato sin aprobar) OCUPA CUPO pero NO está en la lista de la
+  sesión, no se le pasa asistencia (`getRosterConPais` y `marcarAsistencia`
+  solo ACTIVA) ni se le reporta caso desde la sesión; entra al aprobar. La
+  cuenta se dice "8 inscritos + 2 en reserva": `SQL_EN_LISTA` (cupo) =
+  `SQL_INSCRITOS` (aprobados + agendados) + `SQL_EN_RESERVA` (scheduling); la
+  agenda manda `ocupados` y `enReserva`, `getSessionInfo` `enReserva`, el
+  Tablero `inscritos`/`enReserva`, y el texto sale de `src/ui/inscritos.ts`.
+  Prueba en `reserva-lgs-integration.test.ts`. La cascada de inactivar contrato CANCELA la
   matrícula. Aprobar contrato acepta `classroomId` opcional (alta única
   completa). **Buscador global** en el panel (`/api/search` + /panel/buscar):
   N° de contrato, documento, nombre, apellido o username, respetando
@@ -898,6 +907,17 @@ comercial (vende LGS y llega por Reservas); lo decidió el negocio.
     DESPUÉS de subir el nuevo: un fallo a medias deja el viejo, no el nivel vacío. El
     tipo lo decide el CONTENIDO (`esHtml`/`esPdf` en `domain/libro-interactivo.ts`), no
     la extensión ni el MIME del navegador — en Windows un .html puede llegar sin tipo.
+  - **Revisar antes de reemplazar (2026-12-03)**: subir sobre una casilla que YA tiene
+    archivo no la reemplaza: queda como **BORRADOR** (entidad `<entidad>_borrador` en
+    `files`, uno por casilla; `subirMaterial({ borrador })`, `revisar=1` en el POST). Los
+    niños siguen viendo el vigente; el equipo lo abre con "Ver nuevo" (la misma caja,
+    videos y voces) y lo **Publica** (`publicarBorrador`: el MISMO archivo cambia de
+    etiqueta con `reasignarArchivo` y el anterior se suelta) o lo **Descarta**
+    (`POST /api/catalog/material/borrador`, mismos permisos que subir). La ruta del niño
+    rechaza un borrador (`ArchivoMaterial.borrador`). "Voces del libro" lee el libro EN
+    REVISIÓN si hay uno, para generar y escuchar sus frases antes de publicarlo. Una
+    casilla vacía se sigue publicando directo. Auditoría
+    `catalog.material.publicado|borrador_descartado`. Prueba en `material-integration.test.ts`.
   - **Política de subida por llamada** (`PoliticaArchivo` en `files`): el material admite
     HTML y hasta **80 MB** (`TAMANO_MAXIMO_MATERIAL`) SIN ampliar la lista global —
     contratos, fotos y arte siguen en PDF/imagen/audio y 10 MB—. No hay proxy, así que el
@@ -1199,6 +1219,7 @@ revisado|entrega_autorizada`.
     (puente) y `libro-proyectos-integration.test.ts`. **Trampa al probarlo**: un
     `page.evaluate` de Playwright dentro de la pestaña del libro (origen opaco) se queda
     colgado; manejarlo con clics.
+- **Correcciones del libro JUNIOR Rookie (2026-12-01, rama `feat/rookie-correcciones`, SIN publicar)**: el libro real está fuera de git, así que las correcciones son un CONSTRUCTOR reproducible con parches por ancla (`scripts/libros/rookie-correcciones/construir.mjs`, `verificar.mjs`; falla si un ancla desaparece) que genera `…_CORREGIDO.html` sin tocar el original. El mapache es **Rocky** (antes «Rooky»; la clave interna del personaje de voz sigue siendo `ROOKY`; migración `20261201000000` corrige las intervenciones sembradas). Plataforma: las entregas registradas viajan al libro con `received_at` (la confirmación real de «proyecto enviado») y las rechazadas vuelven como `rejected` + texto al borrador (`conRechazos`); `frasesDelLibro` lee `D.audio` (texto+quién) y no narra el `intro` de una unidad con `dialog` ni el `say` de páginas con `sayLetters`. Inventario de audio: `docs/operacion/rookie-audio-inventario.csv` (TODO PENDIENTE: nada generado ni escuchado). Detalle por observación y pendientes: `docs/operacion/rookie-correcciones.md`. Subir el libro (Material del alumno › Reemplazar) y correr «Voces del libro» son acciones de la persona.
 - **Comentarios del guía (2026-08-28)**: bajo "Mis próximas clases", del más
   reciente al más antiguo (`comentariosDeGuia`). Devuelve SOLO `comentario_usuario`:
   la `nota_privada` de la misma fila es del equipo y NUNCA viaja al panel del niño.
