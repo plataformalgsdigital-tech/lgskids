@@ -1,4 +1,4 @@
-import { SQL_EN_LISTA } from "@/modules/scheduling";
+import { SQL_EN_LISTA, SQL_EN_RESERVA, SQL_INSCRITOS } from "@/modules/scheduling";
 import { queryOne, queryRows } from "@/platform/db/query";
 
 /**
@@ -81,7 +81,10 @@ export interface ClaseDeHoy {
   salon: string;
   tipo: string;
   startsAt: string;
+  /** La lista a la que se pasa asistencia (contrato aprobado + agendados). */
   inscritos: number;
+  /** Reservas sin aprobar: ocupan cupo, sin asistencia. */
+  enReserva: number;
   marcadas: number;
 }
 
@@ -103,7 +106,8 @@ export async function clasesDeHoy(guiaUserId: string | null, limite = 12): Promi
   values.push(limite);
   return queryRows<ClaseDeHoy>(
     `SELECT s.id AS "sessionId", cl.nombre AS salon, s.tipo::text AS tipo,
-            s.starts_at AS "startsAt", ${SQL_EN_LISTA("s")} AS inscritos,
+            s.starts_at AS "startsAt", ${SQL_INSCRITOS("s")} AS inscritos,
+            ${SQL_EN_RESERVA("s")} AS "enReserva",
             (SELECT count(*) FROM attendance_attendance a
               WHERE a.session_id = s.id)::int AS marcadas
        FROM scheduling_session s
@@ -122,7 +126,10 @@ export interface SesionSinMarcar {
   sessionId: string;
   salon: string;
   fecha: string;
+  /** La lista a la que se pasa asistencia (contrato aprobado + agendados). */
   inscritos: number;
+  /** Reservas sin aprobar: ocupan cupo, sin asistencia. */
+  enReserva: number;
 }
 
 /**
@@ -143,7 +150,7 @@ export async function sesionesSinMarcar(
   values.push(limite);
   return queryRows<SesionSinMarcar>(
     `SELECT s.id AS "sessionId", cl.nombre AS salon, s.fecha::text AS fecha,
-            ${SQL_EN_LISTA("s")} AS inscritos
+            ${SQL_INSCRITOS("s")} AS inscritos, ${SQL_EN_RESERVA("s")} AS "enReserva"
        FROM scheduling_session s
        JOIN scheduling_classroom cl ON cl.id = s.classroom_id
       WHERE cl.activo

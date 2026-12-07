@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { apiFetch } from "@/ui/api-fetch";
 import { ZONA_CHILE, referenciaHoraria } from "@/ui/hora-paises";
+import { textoInscritos } from "@/ui/inscritos";
 import { usePermisos } from "@/ui/permisos";
 import { ReportarCasoModal } from "../servicio/casos-atencion/ReportarCasoModal";
 import { CancelacionSesion } from "./CancelacionSesion";
@@ -85,6 +86,8 @@ interface Sesion {
   campania: string | null;
   cursoTipo: string | null;
   cupo: number;
+  /** Reservas sin aprobar: ocupan cupo, sin asistencia hasta aprobar. */
+  enReserva?: number;
   /** Lección DERIVADA del catálogo Curso (la sesión N es la N-ésima lección). */
   leccion: string | null;
   leccionNivel: string | null;
@@ -867,8 +870,8 @@ export function SesionModal({ sessionId, onCerrar }: { sessionId: string; onCerr
                   </span>
                   <HoraDosPaises startsAt={sesion.startsAt} timezone={sesion.timezone} />
                   <span>
-                    👥 <strong>Cupo:</strong> {sesion.cupo} · <strong>Inscritos:</strong>{" "}
-                    {lista.length}
+                    👥 <strong>Cupo:</strong> {sesion.cupo} ·{" "}
+                    {textoInscritos(lista.length, sesion.enReserva ?? 0)}
                   </span>
                   {/* El NOMBRE COMPLETO siempre se ve; cambiarlo es de coordinación. */}
                   <span

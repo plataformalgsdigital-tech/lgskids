@@ -28,6 +28,8 @@ interface Casilla {
   parada: number;
   etiqueta: string;
   archivo: Resumen | null;
+  /** El que se está revisando para reemplazarlo: ningún niño lo ve. */
+  borrador: Resumen | null;
 }
 interface FilaNivel {
   nivel: string;
@@ -41,6 +43,12 @@ interface FilaNivel {
   actividades: Casilla[];
   /** Y el del nivel entero: el niño lo abre con las cuatro unidades abiertas. */
   actividadesCompleto: Resumen | null;
+  /** Borradores EN REVISIÓN de las casillas sin unidad. */
+  borradores: {
+    interactivo: Resumen | null;
+    imprimibleCompleto: Resumen | null;
+    actividadesCompleto: Resumen | null;
+  };
 }
 interface Estado {
   tamanoMaximo: number;
@@ -145,12 +153,8 @@ function MaterialAlumnoPageContenido() {
     parada: number | null,
     actual: Resumen | null,
   ) {
-    if (
-      actual !== null &&
-      !window.confirm(`¿Reemplazar “${actual.nombre}” de ${curso} · ${fila.nombreNivel}?`)
-    ) {
-      return;
-    }
+    // Con uno vigente, el nuevo entra EN REVISIÓN: no reemplaza nada hasta Publicar.
+    const revisar = actual !== null;
     if (estado !== null && archivo.size > estado.tamanoMaximo) {
       setMsg({
         ok: false,
@@ -166,6 +170,7 @@ function MaterialAlumnoPageContenido() {
       fd.append("curso", curso);
       fd.append("nivel", fila.nivel);
       if (parada !== null) fd.append("parada", String(parada));
+      if (revisar) fd.append("revisar", "1");
       fd.append("archivo", archivo);
       const res = await apiFetch("/api/catalog/material", { method: "POST", body: fd });
       if (!res.ok) {
@@ -173,10 +178,56 @@ function MaterialAlumnoPageContenido() {
         setMsg({ ok: false, texto: data.error?.message ?? "No se pudo subir." });
         return;
       }
-      setMsg({ ok: true, texto: `✔ ${curso} · ${fila.nombreNivel}: “${archivo.name}” cargado.` });
+      setMsg({
+        ok: true,
+        texto: revisar
+          ? `✔ ${curso} · ${fila.nombreNivel}: “${archivo.name}” quedó EN REVISIÓN. Los niños siguen viendo el anterior hasta que pulse Publicar.`
+          : `✔ ${curso} · ${fila.nombreNivel}: “${archivo.name}” cargado.`,
+      });
       await cargar();
     } catch {
       setMsg({ ok: false, texto: "Error de conexión durante la subida." });
+    } finally {
+      setOcupada(null);
+    }
+  }
+
+  async function decidirBorrador(
+    accion: "publicar" | "descartar",
+    tipo: Tipo,
+    fila: FilaNivel,
+    parada: number | null,
+    borrador: Resumen,
+    actual: Resumen | null,
+  ) {
+    const pregunta =
+      accion === "publicar"
+        ? actual === null
+          ? `¿Publicar “${borrador.nombre}”? Los niños lo verán desde ahora.`
+          : `¿Publicar “${borrador.nombre}”? Reemplaza a “${actual.nombre}” y los niños verán el nuevo desde ahora. El anterior se borra.`
+        : `¿Descartar “${borrador.nombre}”? Los niños siguen con el que tienen.`;
+    if (!window.confirm(pregunta)) return;
+    setOcupada(celdaOcupada(fila.nivel, tipo, parada));
+    setMsg(null);
+    try {
+      const res = await apiFetch("/api/catalog/material/borrador", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion, tipo, curso, nivel: fila.nivel, parada }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: { message: string } };
+        setMsg({ ok: false, texto: data.error?.message ?? "No se pudo completar." });
+        return;
+      }
+      setMsg({
+        ok: true,
+        texto:
+          accion === "publicar"
+            ? `✔ ${curso} · ${fila.nombreNivel}: “${borrador.nombre}” publicado.`
+            : `✔ ${curso} · ${fila.nombreNivel}: revisión descartada.`,
+      });
+      await cargar();
     } finally {
       setOcupada(null);
     }
@@ -228,7 +279,9 @@ function MaterialAlumnoPageContenido() {
         las cuatro unidades abiertas.
       </p>
       <p style={{ color: "var(--texto-suave)", fontSize: "0.85rem", marginTop: "0.3rem" }}>
-        Subir un archivo donde ya hay uno lo reemplaza.
+        Subir un archivo donde ya hay uno lo deja <strong>en revisión</strong>: los niños siguen
+        viendo el actual mientras usted lo abre con <strong>Ver</strong>, y lo reemplaza solo al
+        pulsar <strong>Publicar</strong> (o lo descarta).
         {estado !== null && <> Máximo {mb(estado.tamanoMaximo)} por archivo.</>}
       </p>
 
@@ -294,11 +347,29 @@ function MaterialAlumnoPageContenido() {
                 tipo: Tipo,
                 parada: number | null,
                 actual: Resumen | null,
+                borrador: Resumen | null,
                 etiqueta?: string,
               ) => {
                 const c = COLUMNAS.find((x) => x.tipo === tipo);
                 const enCurso = ocupada === celdaOcupada(fila.nivel, tipo, parada);
                 const bloqueada = ocupada !== null;
+                // El libro se abre en su pestaña, en la MISMA caja del niño y con sus
+                // videos; el PDF, tal cual. Igual para el vigente y el que se revisa.
+                const ver = (r: Resumen, texto: string) =>
+                  tipo === "interactivo" ? (
+                    <button type="button" onClick={() => verLibro(r)} style={boton}>
+                      {texto}
+                    </button>
+                  ) : (
+                    <a
+                      href={`/api/catalog/material/${r.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={boton}
+                    >
+                      {texto}
+                    </a>
+                  );
                 return (
                   <div
                     key={`${tipo}:${parada === null ? "nivel" : String(parada)}`}
@@ -335,23 +406,7 @@ function MaterialAlumnoPageContenido() {
                         </span>
                       ) : (
                         <>
-                          {actual !== null &&
-                            // El libro se abre en su pestaña, en la MISMA caja
-                            // del niño y con sus videos; el PDF, tal cual.
-                            (tipo === "interactivo" ? (
-                              <button type="button" onClick={() => verLibro(actual)} style={boton}>
-                                Ver
-                              </button>
-                            ) : (
-                              <a
-                                href={`/api/catalog/material/${actual.id}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={boton}
-                              >
-                                Ver
-                              </a>
-                            ))}
+                          {actual !== null && ver(actual, "Ver")}
                           <SoloSi op="op.mant.material_subir">
                             <label
                               style={{
@@ -361,7 +416,11 @@ function MaterialAlumnoPageContenido() {
                                 background: actual === null ? "var(--lgs-verde)" : "white",
                               }}
                             >
-                              {actual === null ? "Subir" : "Reemplazar"}
+                              {actual === null
+                                ? "Subir"
+                                : borrador === null
+                                  ? "Reemplazar (revisar primero)"
+                                  : "Subir otro a revisión"}
                               <input
                                 type="file"
                                 accept={c?.accept}
@@ -390,6 +449,80 @@ function MaterialAlumnoPageContenido() {
                         </>
                       )}
                     </div>
+                    {borrador !== null && !enCurso && (
+                      <div
+                        style={{
+                          marginTop: "0.5rem",
+                          padding: "0.5rem 0.6rem",
+                          borderRadius: "0.5rem",
+                          background: "#fff8e1",
+                          border: "1.5px solid #ffcc80",
+                          fontSize: "0.82rem",
+                        }}
+                      >
+                        <div style={{ fontWeight: 800, color: "#8a5300" }}>
+                          🟡 En revisión — los niños aún no lo ven
+                        </div>
+                        <div style={{ fontWeight: 700, wordBreak: "break-all" }}>
+                          {borrador.nombre}
+                        </div>
+                        <div style={{ color: "var(--texto-suave)" }}>
+                          {mb(borrador.bytes)} · {fecha(borrador.subidoEn)}
+                        </div>
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: "0.4rem",
+                            flexWrap: "wrap",
+                            marginTop: "0.4rem",
+                          }}
+                        >
+                          {ver(borrador, "Ver nuevo")}
+                          <SoloSi op="op.mant.material_subir">
+                            <button
+                              type="button"
+                              disabled={bloqueada}
+                              onClick={() =>
+                                void decidirBorrador(
+                                  "publicar",
+                                  tipo,
+                                  fila,
+                                  parada,
+                                  borrador,
+                                  actual,
+                                )
+                              }
+                              style={{
+                                ...boton,
+                                background: "var(--lgs-verde)",
+                                borderColor: "var(--lgs-verde)",
+                              }}
+                            >
+                              Publicar
+                            </button>
+                          </SoloSi>
+                          <SoloSi op="op.mant.material_subir">
+                            <button
+                              type="button"
+                              disabled={bloqueada}
+                              onClick={() =>
+                                void decidirBorrador(
+                                  "descartar",
+                                  tipo,
+                                  fila,
+                                  parada,
+                                  borrador,
+                                  actual,
+                                )
+                              }
+                              style={{ ...boton, color: "#c62828" }}
+                            >
+                              Descartar
+                            </button>
+                          </SoloSi>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               };
@@ -400,11 +533,11 @@ function MaterialAlumnoPageContenido() {
                     {fila.nombreNivel}
                   </td>
                   <td style={{ padding: "0.8rem 0.6rem", verticalAlign: "top" }}>
-                    {celda("interactivo", null, fila.interactivo)}
+                    {celda("interactivo", null, fila.interactivo, fila.borradores.interactivo)}
                   </td>
                   <td style={{ padding: "0.8rem 0.6rem", verticalAlign: "top" }}>
                     {fila.imprimibles.map((p) =>
-                      celda("imprimible", p.parada, p.archivo, p.etiqueta),
+                      celda("imprimible", p.parada, p.archivo, p.borrador, p.etiqueta),
                     )}
                     <div
                       style={{
@@ -417,13 +550,14 @@ function MaterialAlumnoPageContenido() {
                         "imprimible",
                         null,
                         fila.imprimibleCompleto,
+                        fila.borradores.imprimibleCompleto,
                         "Nivel completo (se abre con las 4 unidades)",
                       )}
                     </div>
                   </td>
                   <td style={{ padding: "0.8rem 0.6rem", verticalAlign: "top" }}>
                     {fila.actividades.map((p) =>
-                      celda("actividades", p.parada, p.archivo, p.etiqueta),
+                      celda("actividades", p.parada, p.archivo, p.borrador, p.etiqueta),
                     )}
                     <div
                       style={{
@@ -436,6 +570,7 @@ function MaterialAlumnoPageContenido() {
                         "actividades",
                         null,
                         fila.actividadesCompleto,
+                        fila.borradores.actividadesCompleto,
                         "Nivel completo (se abre con las 4 unidades)",
                       )}
                     </div>

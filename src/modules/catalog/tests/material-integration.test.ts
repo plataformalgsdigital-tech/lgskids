@@ -7,9 +7,12 @@ import { NotFoundError, ValidationError } from "@/platform/errors";
 import { descargarImagenCurso } from "../application/imagen-curso";
 import {
   archivoDeMaterial,
+  descartarBorrador,
   eliminarMaterial,
   estadoMaterial,
+  libroEnRevision,
   materialVigente,
+  publicarBorrador,
   setPrefijoMaterialParaPruebas,
   subirMaterial,
 } from "../application/material";
@@ -32,8 +35,10 @@ describe.runIf(RUN)("material del alumno (integración)", () => {
   afterAll(async () => {
     // Filas Y bytes: dejar 2 libros de prueba en disco por corrida se acumula.
     for (const tipo of ["interactivo", "imprimible", "actividades"]) {
-      for (const a of await listarArchivos({ entidad: `${PREFIJO}_${tipo}`, limit: 200 })) {
-        await eliminarArchivo(a.id);
+      for (const ent of [`${PREFIJO}_${tipo}`, `${PREFIJO}_${tipo}_borrador`]) {
+        for (const a of await listarArchivos({ entidad: ent, limit: 200 })) {
+          await eliminarArchivo(a.id);
+        }
       }
     }
     for (const id of sueltos) await eliminarArchivo(id);
@@ -57,6 +62,7 @@ describe.runIf(RUN)("material del alumno (integración)", () => {
       nivel: "ROOKIE",
       parada: null, // el libro interactivo es de TODO el nivel
       nombreOriginal: "Rookie_v1.html",
+      borrador: false,
     });
     const estado = await estadoMaterial();
     expect(estado["JUNIOR"]?.find((n) => n.nivel === "ROOKIE")?.interactivo?.id).toBe(id);
@@ -81,6 +87,85 @@ describe.runIf(RUN)("material del alumno (integración)", () => {
       entidadId: "JUNIOR:ROOKIE",
     });
     expect(filas).toHaveLength(1);
+  });
+
+  it("un BORRADOR se revisa sin tocar el vigente; publicar lo reemplaza y descartar no", async () => {
+    const casilla = {
+      actorUserId: ACTOR,
+      tipo: "interactivo" as const,
+      curso: "JUNIOR",
+      nivel: "ROOKIE",
+    };
+    const vigente = await materialVigente("interactivo", "JUNIOR", "ROOKIE");
+    expect(vigente).not.toBeNull();
+
+    // 1. Subir para revisar: el vigente sigue siendo el mismo (lo que ven los niños).
+    const b1 = await subirMaterial({
+      ...casilla,
+      nombreOriginal: "Rookie_rev1.html",
+      bytes: HTML("r1"),
+      borrador: true,
+    });
+    expect(b1.borrador).toBe(true);
+    expect((await materialVigente("interactivo", "JUNIOR", "ROOKIE"))?.id).toBe(vigente?.id);
+    expect((await archivoDeMaterial(b1.id))?.borrador).toBe(true);
+    expect((await libroEnRevision("JUNIOR", "ROOKIE"))?.id).toBe(b1.id);
+    const fila = (await estadoMaterial())["JUNIOR"]?.find((n) => n.nivel === "ROOKIE");
+    expect(fila?.interactivo?.id).toBe(vigente?.id);
+    expect(fila?.borradores.interactivo?.id).toBe(b1.id);
+
+    // 2. Otro borrador reemplaza al primero (uno en revisión por casilla).
+    const b2 = await subirMaterial({
+      ...casilla,
+      nombreOriginal: "Rookie_rev2.html",
+      bytes: HTML("r2"),
+      borrador: true,
+    });
+    expect(await metaArchivo(b1.id)).toBeNull();
+
+    // 3. Descartar: el vigente intacto, el borrador fuera.
+    expect(await descartarBorrador(casilla)).toEqual({ eliminados: 1 });
+    expect(await metaArchivo(b2.id)).toBeNull();
+    expect((await materialVigente("interactivo", "JUNIOR", "ROOKIE"))?.id).toBe(vigente?.id);
+    await expect(publicarBorrador(casilla)).rejects.toBeInstanceOf(NotFoundError);
+
+    // 4. Publicar: el MISMO archivo revisado pasa a vigente y el anterior se suelta.
+    const b3 = await subirMaterial({
+      ...casilla,
+      nombreOriginal: "Rookie_rev3.html",
+      bytes: HTML("r3"),
+      borrador: true,
+    });
+    expect(await publicarBorrador(casilla)).toEqual({ id: b3.id });
+    expect((await materialVigente("interactivo", "JUNIOR", "ROOKIE"))?.id).toBe(b3.id);
+    expect((await archivoDeMaterial(b3.id))?.borrador).toBe(false);
+    expect(await metaArchivo(vigente?.id ?? "")).toBeNull();
+    expect(await libroEnRevision("JUNIOR", "ROOKIE")).toBeNull();
+  });
+
+  it("el borrador de un PDF va por casilla: no toca las otras unidades", async () => {
+    const base = {
+      actorUserId: ACTOR,
+      tipo: "actividades" as const,
+      curso: "JUNIOR",
+      nivel: "ELITE",
+    };
+    const u1 = await subirMaterial({ ...base, parada: 1, nombreOriginal: "u1.pdf", bytes: PDF });
+    const b = await subirMaterial({
+      ...base,
+      parada: 1,
+      nombreOriginal: "u1_rev.pdf",
+      bytes: PDF,
+      borrador: true,
+    });
+    const fila = (await estadoMaterial())["JUNIOR"]?.find((n) => n.nivel === "ELITE");
+    const casilla1 = fila?.actividades.find((c) => c.parada === 1);
+    expect(casilla1?.archivo?.id).toBe(u1.id);
+    expect(casilla1?.borrador?.id).toBe(b.id);
+    expect(fila?.actividades.find((c) => c.parada === 2)?.borrador).toBeNull();
+    expect(fila?.borradores.actividadesCompleto).toBeNull();
+    await publicarBorrador({ ...base, parada: 1 });
+    expect((await materialVigente("actividades", "JUNIOR", "ELITE", 1))?.id).toBe(b.id);
   });
 
   it("el tipo lo decide el CONTENIDO, no la extensión", async () => {

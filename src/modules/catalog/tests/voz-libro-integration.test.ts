@@ -36,7 +36,7 @@ const D={units:[{intro:"Hello! I am Rooky."}],
 </script></body></html>`;
 
 describe.runIf(RUN)("voces del libro (integración)", () => {
-  const llamadas: { texto: string; voiceId: string }[] = [];
+  const llamadas: { texto: string; voiceId: string; ajustes?: unknown }[] = [];
   let sinCreditosDesde = Infinity;
 
   beforeAll(async () => {
@@ -59,11 +59,11 @@ describe.runIf(RUN)("voces del libro (integración)", () => {
     });
     setSintetizadorParaPruebas({
       modelo: "falso",
-      sintetizar: (texto, voiceId) => {
+      sintetizar: (texto, voiceId, ajustes) => {
         if (llamadas.length >= sinCreditosDesde) {
           return Promise.reject(new ErrorElevenLabs("quota_exceeded", true));
         }
-        llamadas.push({ texto, voiceId });
+        llamadas.push({ texto, voiceId, ajustes });
         return Promise.resolve(Buffer.from(`ID3 audio de ${texto}`));
       },
     });
@@ -100,6 +100,10 @@ describe.runIf(RUN)("voces del libro (integración)", () => {
     expect(voz("I can sing!")).toBe(VOZ_PERSONAJE.DODO.voiceId);
     expect(voz("Woof! Great job, explorer!")).toBe(VOZ_PERSONAJE.SIMBA.voiceId);
     expect(voz("I can sing. La la la.")).toBe(VOZ_PERSONAJE.GUIA.voiceId);
+    // Y con el TONO de cada uno (voces alegres), no con los ajustes por defecto.
+    expect(llamadas.find((l) => l.texto === "I can sing!")?.ajustes).toEqual(
+      VOZ_PERSONAJE.DODO.ajustes,
+    );
 
     // Lo que recibe el libro: las claves con audio y la intervención.
     const v = await vocesParaLibro(CURSO, NIVEL);

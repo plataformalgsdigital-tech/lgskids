@@ -3,11 +3,12 @@ import {
   eliminarArchivo,
   listarArchivos,
   metaArchivo,
+  reasignarArchivo,
   subirArchivo,
   type ArchivoMeta,
   type PoliticaArchivo,
 } from "@/modules/files";
-import { ValidationError } from "@/platform/errors";
+import { NotFoundError, ValidationError } from "@/platform/errors";
 import { NIVELES, TIPOS_CURSO } from "../domain/curriculo";
 import { esHtml, esPdf } from "../domain/libro-interactivo";
 import { etiquetaParada, paradaValida, paradasDelNivel } from "../domain/unidad-mapa";
@@ -52,6 +53,13 @@ export const TAMANO_MAXIMO_MATERIAL = 80 * 1024 * 1024;
  */
 let prefijoEntidad = "catalog_material";
 const entidad = (tipo: MaterialTipo) => `${prefijoEntidad}_${tipo}`;
+/**
+ * BORRADOR (2026-12-03): el material nuevo que se sube para REVISAR antes de
+ * reemplazar al vigente. Vive en otra entidad de `files`, así que ninguna consulta
+ * del niño lo encuentra (todas buscan la entidad vigente) y la ruta del niño lo
+ * rechaza aunque tenga el id. Publicar le cambia la etiqueta; no se vuelve a subir.
+ */
+const entidadBorrador = (tipo: MaterialTipo) => `${entidad(tipo)}_borrador`;
 
 /** Solo pruebas: aísla sus filas de las reales. */
 export function setPrefijoMaterialParaPruebas(prefijo: string): void {
@@ -147,22 +155,104 @@ export async function subirMaterial(input: {
   parada?: number | null;
   nombreOriginal: string;
   bytes: Buffer;
-}): Promise<{ id: string }> {
+  /**
+   * true = se sube como BORRADOR, para revisarlo: el vigente sigue intacto y los
+   * niños siguen viendo el de antes hasta `publicarBorrador`. Reemplaza al
+   * borrador anterior de esa casilla, si había uno.
+   */
+  borrador?: boolean;
+}): Promise<{ id: string; borrador: boolean }> {
   const parada = exigirParada(input.tipo, input.parada);
   const entidadId = claveMaterial(input.curso, input.nivel, parada);
   const mime = verificarContenido(input.tipo, input.nombreOriginal, input.bytes);
-  const anteriores = await listarArchivos({ entidad: entidad(input.tipo), entidadId });
+  const borrador = input.borrador === true;
+  const ent = borrador ? entidadBorrador(input.tipo) : entidad(input.tipo);
+  const anteriores = await listarArchivos({ entidad: ent, entidadId });
   const r = await subirArchivo({
     actorUserId: input.actorUserId,
     nombreOriginal: input.nombreOriginal,
     mime,
     bytes: input.bytes,
-    entidad: entidad(input.tipo),
+    entidad: ent,
     entidadId,
     politica: POLITICA[input.tipo],
   });
   for (const a of anteriores) await eliminarArchivo(a.id);
-  return r;
+  return { id: r.id, borrador };
+}
+
+interface CasillaMaterial {
+  actorUserId: string;
+  tipo: MaterialTipo;
+  curso: string;
+  nivel: string;
+  parada?: number | null;
+}
+
+/**
+ * PUBLICA el borrador de una casilla: pasa a ser el vigente y el anterior se
+ * suelta. El archivo es el MISMO (mismo id): lo que se revisó es exactamente lo
+ * que verán los niños. Se reetiqueta ANTES de soltar el viejo: si algo falla a
+ * mitad, quedan los dos como vigentes y manda el más reciente (el nuevo).
+ */
+export async function publicarBorrador(input: CasillaMaterial): Promise<{ id: string }> {
+  const entidadId = claveMaterial(input.curso, input.nivel, exigirParada(input.tipo, input.parada));
+  const [borrador] = await listarArchivos({
+    entidad: entidadBorrador(input.tipo),
+    entidadId,
+    limit: 1,
+  });
+  if (borrador === undefined) {
+    throw new NotFoundError("No hay material en revisión en esa casilla.");
+  }
+  const anteriores = await listarArchivos({ entidad: entidad(input.tipo), entidadId });
+  await reasignarArchivo(borrador.id, entidad(input.tipo), entidadId);
+  for (const a of anteriores) await eliminarArchivo(a.id);
+  await registrarAuditoria({
+    actorUserId: input.actorUserId,
+    accion: "catalog.material.publicado",
+    entidad: entidad(input.tipo),
+    entidadId,
+    payload: {
+      archivo: borrador.nombreOriginal,
+      reemplazo: anteriores.map((a) => a.nombreOriginal),
+    },
+  });
+  return { id: borrador.id };
+}
+
+/** DESCARTA el borrador de una casilla: el vigente sigue como estaba. */
+export async function descartarBorrador(input: CasillaMaterial): Promise<{ eliminados: number }> {
+  const entidadId = claveMaterial(input.curso, input.nivel, exigirParada(input.tipo, input.parada));
+  const borradores = await listarArchivos({ entidad: entidadBorrador(input.tipo), entidadId });
+  for (const a of borradores) await eliminarArchivo(a.id);
+  if (borradores.length > 0) {
+    await registrarAuditoria({
+      actorUserId: input.actorUserId,
+      accion: "catalog.material.borrador_descartado",
+      entidad: entidadBorrador(input.tipo),
+      entidadId,
+      payload: { archivos: borradores.map((a) => a.nombreOriginal) },
+    });
+  }
+  return { eliminados: borradores.length };
+}
+
+/**
+ * El libro interactivo que se está REVISANDO en un nivel, o null. Las voces lo
+ * prefieren al vigente: así se generan y escuchan las frases del libro nuevo
+ * ANTES de publicarlo (los audios son por nivel y frase, no por archivo).
+ */
+export async function libroEnRevision(
+  curso: string,
+  nivel: string,
+): Promise<MaterialResumen | null> {
+  const [a] = await listarArchivos({
+    entidad: entidadBorrador("interactivo"),
+    entidadId: claveMaterial(curso, nivel),
+    limit: 1,
+  });
+  return a === undefined ? null : resumen(a);
 }
 
 export interface MaterialResumen {
@@ -195,12 +285,20 @@ export interface CasillaUnidad {
   parada: number;
   etiqueta: string;
   archivo: MaterialResumen | null;
+  /** El que se está revisando para reemplazarlo (no lo ve ningún niño). */
+  borrador: MaterialResumen | null;
 }
 
 export interface MaterialNivel {
   nivel: string;
   nombreNivel: string;
   interactivo: MaterialResumen | null;
+  /** Los borradores en revisión de las casillas sin unidad. */
+  borradores: {
+    interactivo: MaterialResumen | null;
+    imprimibleCompleto: MaterialResumen | null;
+    actividadesCompleto: MaterialResumen | null;
+  };
   /** Un PDF por unidad: el niño ve los de las unidades que le abrieron. */
   imprimibles: CasillaUnidad[];
   /** Y el del nivel entero: se habilita con todas las unidades del nivel abiertas. */
@@ -213,30 +311,34 @@ export interface MaterialNivel {
 
 /** Tablero de mantenimiento: curso × nivel × tipo, en dos consultas. */
 export async function estadoMaterial(): Promise<Record<string, MaterialNivel[]>> {
-  const porTipo = await Promise.all(
-    TIPOS_MATERIAL.map(async (tipo) => {
-      // Ordenados del más reciente al más antiguo: el primero de cada clave
-      // es el vigente. 200 cubre de sobra 2 cursos × 5 niveles.
-      const todos = await listarArchivos({ entidad: entidad(tipo), limit: 200 });
-      const vigente = new Map<string, MaterialResumen>();
-      for (const a of todos) {
-        if (a.entidadId !== null && !vigente.has(a.entidadId)) vigente.set(a.entidadId, resumen(a));
-      }
-      return vigente;
-    }),
-  );
-  const [interactivos, imprimibles, actividades] = porTipo as [
-    Map<string, MaterialResumen>,
-    Map<string, MaterialResumen>,
-    Map<string, MaterialResumen>,
-  ];
+  // Ordenados del más reciente al más antiguo: el primero de cada clave es el
+  // vigente. 200 cubre de sobra 2 cursos × 5 niveles × 7 casillas.
+  const porEntidad = async (ent: string) => {
+    const todos = await listarArchivos({ entidad: ent, limit: 200 });
+    const vigente = new Map<string, MaterialResumen>();
+    for (const a of todos) {
+      if (a.entidadId !== null && !vigente.has(a.entidadId)) vigente.set(a.entidadId, resumen(a));
+    }
+    return vigente;
+  };
+  const [interactivos, imprimibles, actividades, bInteractivos, bImprimibles, bActividades] =
+    await Promise.all([
+      ...TIPOS_MATERIAL.map((t) => porEntidad(entidad(t))),
+      ...TIPOS_MATERIAL.map((t) => porEntidad(entidadBorrador(t))),
+    ]);
+  const vacio = new Map<string, MaterialResumen>();
   // Las casillas son las del NIVEL: Youngster·Elite tiene Welcome + 5 unidades.
-  const casillas = (mapa: Map<string, MaterialResumen>, clave: string): CasillaUnidad[] => {
+  const casillas = (
+    mapa: Map<string, MaterialResumen> = vacio,
+    borradores: Map<string, MaterialResumen> = vacio,
+    clave: string,
+  ): CasillaUnidad[] => {
     const [curso = "", nivel = ""] = clave.split(":");
     return paradasDelNivel(curso, nivel).map((parada) => ({
       parada,
       etiqueta: etiquetaParada(parada),
       archivo: mapa.get(`${clave}:${String(parada)}`) ?? null,
+      borrador: borradores.get(`${clave}:${String(parada)}`) ?? null,
     }));
   };
 
@@ -248,11 +350,16 @@ export async function estadoMaterial(): Promise<Record<string, MaterialNivel[]>>
         return {
           nivel: n.codigo,
           nombreNivel: n.nombre,
-          interactivo: interactivos.get(clave) ?? null,
-          imprimibles: casillas(imprimibles, clave),
-          imprimibleCompleto: imprimibles.get(clave) ?? null,
-          actividades: casillas(actividades, clave),
-          actividadesCompleto: actividades.get(clave) ?? null,
+          interactivo: interactivos?.get(clave) ?? null,
+          imprimibles: casillas(imprimibles, bImprimibles, clave),
+          imprimibleCompleto: imprimibles?.get(clave) ?? null,
+          actividades: casillas(actividades, bActividades, clave),
+          actividadesCompleto: actividades?.get(clave) ?? null,
+          borradores: {
+            interactivo: bInteractivos?.get(clave) ?? null,
+            imprimibleCompleto: bImprimibles?.get(clave) ?? null,
+            actividadesCompleto: bActividades?.get(clave) ?? null,
+          },
         };
       }),
     ]),
@@ -288,6 +395,8 @@ export interface ArchivoMaterial {
   /** La unidad del PDF; null en el libro interactivo (es de todo el nivel). */
   parada: number | null;
   nombreOriginal: string;
+  /** true = está EN REVISIÓN: solo lo sirve la vista previa del equipo. */
+  borrador: boolean;
 }
 
 /**
@@ -300,7 +409,12 @@ export interface ArchivoMaterial {
 export async function archivoDeMaterial(id: string): Promise<ArchivoMaterial | null> {
   const meta = await metaArchivo(id);
   if (meta === null || meta.entidadId === null) return null;
-  const tipo = TIPOS_MATERIAL.find((t) => entidad(t) === meta.entidad);
+  let borrador = false;
+  let tipo = TIPOS_MATERIAL.find((t) => entidad(t) === meta.entidad);
+  if (tipo === undefined) {
+    tipo = TIPOS_MATERIAL.find((t) => entidadBorrador(t) === meta.entidad);
+    borrador = true;
+  }
   if (tipo === undefined) return null;
   const [curso, nivel, parada] = meta.entidadId.split(":");
   if (curso === undefined || nivel === undefined) return null;
@@ -311,5 +425,6 @@ export async function archivoDeMaterial(id: string): Promise<ArchivoMaterial | n
     nivel,
     parada: n !== null && paradaValida(n, curso, nivel) ? n : null,
     nombreOriginal: meta.nombreOriginal,
+    borrador,
   };
 }

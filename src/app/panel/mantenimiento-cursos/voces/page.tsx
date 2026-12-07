@@ -35,7 +35,7 @@ interface Intervencion {
   activo: boolean;
 }
 interface EstadoVoces {
-  libro: { id: string; nombre: string } | null;
+  libro: { id: string; nombre: string; enRevision: boolean } | null;
   configurado: boolean;
   modelo: string | null;
   generando: boolean;
@@ -298,7 +298,14 @@ function VocesLibro() {
             ) : (
               <>
                 <p style={{ fontSize: "0.88rem", margin: "0.4rem 0" }}>
-                  Libro: <b>{estado.libro.nombre}</b> · {estado.resumen.total} frases ·{" "}
+                  Libro: <b>{estado.libro.nombre}</b>
+                  {estado.libro.enRevision && (
+                    <span style={{ color: "#8a5300", fontWeight: 700 }}>
+                      {" "}
+                      (🟡 en revisión: las frases salen del libro nuevo, aún sin publicar)
+                    </span>
+                  )}{" "}
+                  · {estado.resumen.total} frases ·{" "}
                   <span style={{ color: COLOR_ESTADO.GENERADO }}>
                     {estado.resumen.generados} generadas
                   </span>{" "}

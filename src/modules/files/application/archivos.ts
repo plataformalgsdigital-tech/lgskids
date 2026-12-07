@@ -181,6 +181,25 @@ export async function eliminarArchivo(id: string): Promise<void> {
   }
 }
 
+/**
+ * Cambia a qué entidad pertenece un archivo, SIN tocar sus bytes.
+ *
+ * Existe para PUBLICAR un borrador: un libro de 70 MB que se subió para revisión
+ * pasa a ser el vigente cambiando su etiqueta, no volviéndolo a subir. El id y la
+ * clave de almacenamiento no cambian. Devuelve false si el archivo no existe.
+ */
+export async function reasignarArchivo(
+  id: string,
+  entidad: string,
+  entidadId: string | null,
+): Promise<boolean> {
+  const r = await queryOne<{ id: string }>(
+    `UPDATE files_object SET entidad = $2, entidad_id = $3 WHERE id = $1 RETURNING id`,
+    [id, entidad, entidadId],
+  );
+  return r !== null;
+}
+
 export async function listarArchivos(params: {
   entidad?: string;
   entidadId?: string;

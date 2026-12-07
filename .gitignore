@@ -39,6 +39,8 @@ dist/
 # Además, sin ignorarlos Prettier revisa el HTML de 100 MB y `pnpm verify` falla.
 /Libros/
 /Videos/
+# DIGIBOOK antiguos (.ppsx, ~490 MB), solo de referencia para corregir los libros.
+/docs/oldbooks/
 
 # Logs y depuración
 *.log

@@ -4,6 +4,7 @@ import {
   type EntregaRegistrada,
   clavesLibro,
   clavesSoloLectura,
+  conRechazos,
   contextoAlumno,
   contextoPasaporteRookie,
   leerProyectosLibro,
@@ -235,5 +236,30 @@ describe("lectura de lo que escribe el libro", () => {
       recompensa: true,
     });
     expect(resumenEvaluacionesLibro(null)[0]).toMatchObject({ intentos: 0, mejorPuntaje: null });
+  });
+});
+
+describe("conRechazos", () => {
+  const base = proyectosParaLibro({
+    curso: "JUNIOR",
+    nivel: "ROOKIE",
+    alumnoId: "123",
+    borradores: { "2": "ya escribió esto" },
+    entregas: [],
+  });
+  it("marca lo rechazado y devuelve el texto al borrador sin pisar uno con contenido", () => {
+    const o = JSON.parse(
+      conRechazos(base, [
+        { submission_id: "a", unit: 1, text: "mi proyecto", motivo: "La unidad no está abierta." },
+        { submission_id: "b", unit: 2, text: "otro", motivo: "Límite." },
+      ]),
+    ) as { drafts: Record<string, string>; rejected: { submission_id: string; reason: string }[] };
+    expect(o.rejected.map((r) => r.submission_id)).toEqual(["a", "b"]);
+    expect(o.rejected[0]?.reason).toBe("La unidad no está abierta.");
+    expect(o.drafts["1"]).toBe("mi proyecto");
+    expect(o.drafts["2"]).toBe("ya escribió esto");
+  });
+  it("sin rechazos no toca nada", () => {
+    expect(conRechazos(base, [])).toBe(base);
   });
 });

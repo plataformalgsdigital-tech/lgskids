@@ -13,6 +13,7 @@ export {
   eliminarArchivo,
   listarArchivos,
   metaArchivo,
+  reasignarArchivo,
   TAMANO_MAXIMO_BYTES,
 } from "./application/archivos";
 export type { ArchivoMeta, PoliticaArchivo } from "./application/archivos";

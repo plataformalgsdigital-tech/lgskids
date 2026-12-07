@@ -19,8 +19,9 @@ bootstrapIdentity();
  * GET /api/student/material/[id][?descargar=1] — sirve un libro al NIÑO.
  *
  * Tres comprobaciones, y las tres importan:
- * 1. que el archivo SEA material (si no, esta ruta serviría cualquier archivo
- *    de `files` —fotos de menores incluidas— a quien tuviera el id);
+ * 1. que el archivo SEA material PUBLICADO (si no, esta ruta serviría cualquier
+ *    archivo de `files` —fotos de menores incluidas— a quien tuviera el id, o un
+ *    libro que el equipo todavía está revisando);
  * 2. que sea de SU curso y de un nivel que ya alcanzó;
  * 3. si es un PDF, que su guía haya abierto esa unidad —o una posterior, ver
  *    `caminoAbierto`—. El Welcome va siempre, como en el libro, y los dos PDF
@@ -38,6 +39,8 @@ export const GET = handlerWithAuth(async (request, auth, context) => {
   ]);
   if (
     material === null ||
+    // Un BORRADOR está en revisión: lo ve el equipo, nunca un niño.
+    material.borrador ||
     material.curso !== alcance.curso ||
     !alcance.alcanzados.includes(material.nivel)
   ) {

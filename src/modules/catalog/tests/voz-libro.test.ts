@@ -214,3 +214,27 @@ describe("la voz dentro del libro", () => {
     expect(insertados).toHaveLength(1);
   });
 });
+
+describe("frases de un libro corregido (D.audio)", () => {
+  const libro = (d: object) => `<script>const D=${JSON.stringify(d)};</script>`;
+  it("lee D.audio con su personaje, no narra el intro cuando hay diálogo y no dice «say» de letras", () => {
+    const frases = frasesDelLibro(
+      libro({
+        pages: [{ lead: "Hi!", who: "rooky", say: "A, B, C", sayLetters: ["A", "B"], cards: [] }],
+        units: [
+          { intro: "Una escena larga. Otra frase.", dialog: [{ who: "dodo", text: "Hello." }] },
+        ],
+        audio: [
+          { texto: "Hello.", who: "dodo" },
+          { texto: "bee", who: "guide" },
+        ],
+      }),
+    );
+    const textos = frases.map((f) => f.texto);
+    expect(textos).toContain("Hello.");
+    expect(frases.find((f) => f.texto === "Hello.")?.personaje).toBe("DODO");
+    expect(frases.find((f) => f.texto === "bee")?.personaje).toBe("GUIA");
+    expect(textos).not.toContain("Una escena larga. Otra frase.");
+    expect(textos).not.toContain("A, B, C");
+  });
+});
