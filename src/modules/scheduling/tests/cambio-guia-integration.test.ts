@@ -29,6 +29,13 @@ import {
  */
 const RUN = env().INTEGRATION_TESTS === "1" && env().DATABASE_URL !== undefined;
 
+// Ventana a caballo de HOY (era fija 2026-08-03 → 2026-11-30 y dejó de tener
+// sesiones futuras al pasar esa fecha): ~17 semanas atrás y ~8 adelante.
+const diaIso = (dias: number) =>
+  new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+const INICIO = diaIso(-120);
+const FIN = diaIso(60);
+
 describe.runIf(RUN)("cambio de guía (integración)", () => {
   let campaignId: string;
   let courseId: string;
@@ -84,14 +91,13 @@ describe.runIf(RUN)("cambio de guía (integración)", () => {
     // Ventana a caballo de hoy: el salón queda con sesiones dictadas y por venir.
     await execute(
       `INSERT INTO catalog_campaign (id, nombre, inicio, fin, final_venta, updated_at)
-       VALUES ($1, $2, '2026-08-03', '2026-11-30',
-               ('2026-08-03'::date + INTERVAL '21 days')::date, now())`,
-      [campaignId, `IT Guia ${campaignId.slice(0, 8)}`],
+       VALUES ($1, $2, $3::date, $4::date, ($3::date + INTERVAL '21 days')::date, now())`,
+      [campaignId, `IT Guia ${campaignId.slice(0, 8)}`, INICIO, FIN],
     );
     await execute(
       `INSERT INTO catalog_course (id, campaign_id, tipo, inicio, final_curso, updated_at)
-       VALUES ($1, $2, 'JUNIOR', '2026-08-03', '2026-11-30', now())`,
-      [courseId, campaignId],
+       VALUES ($1, $2, 'JUNIOR', $3::date, $4::date, now())`,
+      [courseId, campaignId, INICIO, FIN],
     );
 
     const salon = await crearSalon({
@@ -129,7 +135,7 @@ describe.runIf(RUN)("cambio de guía (integración)", () => {
 
   it("el calendario y la lista de salones también, con su campaña", async () => {
     // Mismas tres consultas, mismo defecto: se leía el nombre de `people_person`.
-    const dia = await agenda({ desde: "2026-08-03", hasta: "2026-11-30", campaignId });
+    const dia = await agenda({ desde: INICIO, hasta: FIN, campaignId });
     expect(dia.length).toBeGreaterThan(0);
     for (const s of dia) {
       expect(s.guia).toBe("Ana Titular");

@@ -554,21 +554,6 @@ export async function getSuspensionDates(
   return rows.map((r) => r.fecha);
 }
 
-export async function insertSuspension(
-  tx: Queryable,
-  classroomId: string,
-  fecha: string,
-  motivo: string,
-): Promise<void> {
-  await execute(
-    `INSERT INTO scheduling_suspension (id, classroom_id, fecha, motivo)
-     VALUES ($1, $2, $3::date, $4)
-     ON CONFLICT (classroom_id, fecha) DO NOTHING`,
-    [newId(), classroomId, fecha, motivo],
-    tx,
-  );
-}
-
 export interface SlotResumen {
   tipo: string;
   diaSemana: number;
@@ -1228,17 +1213,4 @@ export async function getSessions(classroomId: string): Promise<SessionListItem[
       ORDER BY starts_at`,
     [classroomId],
   );
-}
-
-export async function sessionExisteEnFecha(
-  classroomId: string,
-  fecha: string,
-  client?: Queryable,
-): Promise<boolean> {
-  const row = await queryOne<{ id: string }>(
-    `SELECT id FROM scheduling_session WHERE classroom_id = $1 AND fecha = $2::date LIMIT 1`,
-    [classroomId, fecha],
-    client,
-  );
-  return row !== null;
 }

@@ -40,10 +40,8 @@ import {
   setCourseVentana,
   getSalonCampania,
   insertSlot,
-  insertSuspension,
   listClassrooms,
   ninosDeGuia,
-  sessionExisteEnFecha,
   soltarGuiaSesionesFuturas,
   updateClassroom,
   updateGuiaSalon,
@@ -393,17 +391,22 @@ export async function crearSalon(input: {
 }
 
 /**
- * REGENERACIÓN destructiva y determinística. Los alumnos (Fase 7) se
- * derivarán de la matrícula, nunca de las inscripciones previas.
+ * REGENERACIÓN determinística. Sin nada dictado, borra y recrea todo el horario.
+ * Con el curso en marcha (alguna sesión con asistencia o cerrada) ajusta SOLO lo
+ * futuro (2026-12-07): regenerar entero borraba también lo dictado, y la asistencia
+ * cuelga de la sesión con ON DELETE CASCADE. Si el ajuste quitaría una sesión futura
+ * con historia, no hace nada y lo dice.
  */
 export async function regenerarSesiones(input: {
   actorUserId: string;
   classroomId: string;
   ip?: string | null;
-}): Promise<{ sesiones: number }> {
+}): Promise<{ sesiones: number; soloFuturas: boolean }> {
   const classroom = await findClassroomById(input.classroomId);
   if (classroom === null) throw new NotFoundError("El salón no existe.");
   const slots = await getSlots(input.classroomId);
+  const historia = await historiaDeSalon(classroom.id);
+  const soloFuturas = historia.conAsistencia > 0 || historia.cerradas > 0;
 
   const sesiones = await withTransaction(async (tx) => {
     const ventana = await getCourseWindow(classroom.courseId, tx);
@@ -413,7 +416,10 @@ export async function regenerarSesiones(input: {
       aniosDeVentana(ventana.inicio, ventana.finalCurso),
       tx,
     );
-    return generarSesionesTx(tx, classroom, slots);
+    if (!soloFuturas) return generarSesionesTx(tx, classroom, slots);
+    const plan = await planDeFuturas(tx, classroom, slots);
+    await aplicarPlanFuturasTx(tx, classroom, plan);
+    return plan.aInsertar.length;
   });
 
   await registrarAuditoria({
@@ -421,10 +427,10 @@ export async function regenerarSesiones(input: {
     accion: "scheduling.sesiones_regeneradas",
     entidad: "scheduling_classroom",
     entidadId: classroom.id,
-    payload: { sesiones },
+    payload: { sesiones, soloFuturas },
     ip: input.ip ?? null,
   });
-  return { sesiones };
+  return { sesiones, soloFuturas };
 }
 
 export interface ImpactoFinPrograma {
@@ -570,48 +576,6 @@ export async function eliminarSalonesDeCampaniaTx(
   campaignId: string,
 ): Promise<number> {
   return deleteClassroomsDeCampania(campaignId, tx);
-}
-
-/**
- * Suspende UN día puntual del salón (motivo obligatorio, auditado) y
- * regenera: la sesión de ese día SE CORRE AL FINAL. La suspensión queda EN
- * TABLA — regenerar mil veces la sigue respetando.
- */
-export async function suspenderDia(input: {
-  actorUserId: string;
-  classroomId: string;
-  fecha: string;
-  motivo: string;
-  ip?: string | null;
-}): Promise<{ sesiones: number }> {
-  if (input.motivo.trim().length < 5) {
-    throw new ValidationError("El motivo es obligatorio (mínimo 5 caracteres).");
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.fecha)) {
-    throw new ValidationError("Fecha inválida (YYYY-MM-DD).");
-  }
-  const classroom = await findClassroomById(input.classroomId);
-  if (classroom === null) throw new NotFoundError("El salón no existe.");
-  const hayeSesion = await sessionExisteEnFecha(input.classroomId, input.fecha);
-  if (!hayeSesion) {
-    throw new ConflictError(`El salón no tiene sesión programada el ${input.fecha}.`);
-  }
-  const slots = await getSlots(input.classroomId);
-
-  const sesiones = await withTransaction(async (tx) => {
-    await insertSuspension(tx, classroom.id, input.fecha, input.motivo.trim());
-    return generarSesionesTx(tx, classroom, slots);
-  });
-
-  await registrarAuditoria({
-    actorUserId: input.actorUserId,
-    accion: "scheduling.dia_suspendido",
-    entidad: "scheduling_classroom",
-    entidadId: classroom.id,
-    payload: { fecha: input.fecha, motivo: input.motivo.trim() },
-    ip: input.ip ?? null,
-  });
-  return { sesiones };
 }
 
 export async function listarSalones(

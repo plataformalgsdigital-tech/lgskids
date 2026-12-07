@@ -18,8 +18,8 @@ import {
   obtenerDetalleSesion,
   regenerarSesiones,
   sesionesFuturasDelSalon,
-  suspenderDia,
 } from "../application/gestion-salones";
+import { suspenderDia } from "../application/suspensiones";
 import {
   actualizarHorario,
   cambiarActivoHorario,
@@ -129,8 +129,10 @@ export const suspenderHandler = handlerWithAuth(async (request, auth, context) =
   const body = suspenderSchema.parse(await request.json());
   const resultado = await suspenderDia({
     actorUserId: auth.userId,
+    countryScope: auth.countryScope,
     classroomId: id,
     ...body,
+    permitirPasadas: profile.hasPermission("op.sesiones.suspender_pasadas"),
     ip: ip(request),
   });
   return json(resultado);

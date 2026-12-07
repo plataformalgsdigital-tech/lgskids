@@ -10,7 +10,6 @@
 export {
   crearSalon,
   regenerarSesiones,
-  suspenderDia,
   sincronizarFeriados,
   listarSalones,
   detalleSalon,
@@ -276,6 +275,22 @@ export {
   type ResultadoFeriado,
   type SalonPendiente,
 } from "./application/feriados-propios";
+export {
+  DIAS_MAX_BUSQUEDA as DIAS_MAX_BUSQUEDA_SUSPENSION,
+  MOTIVO_SUSPENSION_MIN,
+  MOTIVO_SUSPENSION_MAX,
+  opcionesSuspension,
+  sesionesParaSuspender,
+  previoSuspension,
+  suspenderSesiones,
+  suspensionesRegistradas,
+  reactivarSuspension,
+  suspenderDia,
+  type ImpactoSuspension,
+  type ResultadoSuspension,
+  type SesionSuspendible,
+  type SuspensionRegistrada,
+} from "./application/suspensiones";
 export {
   DIAS_FESTIVOS_DEFECTO,
   DIAS_FESTIVOS_MAXIMO,

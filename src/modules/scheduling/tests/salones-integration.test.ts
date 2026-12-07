@@ -3,12 +3,7 @@ import { env } from "@/platform/config/env";
 import { closePool } from "@/platform/db/pool";
 import { execute, queryOne, queryRows } from "@/platform/db/query";
 import { newId } from "@/platform/ids";
-import {
-  crearSalon,
-  detalleSalon,
-  regenerarSesiones,
-  suspenderDia,
-} from "../application/gestion-salones";
+import { crearSalon, detalleSalon, regenerarSesiones } from "../application/gestion-salones";
 
 /**
  * INTEGRACIÓN: salón real sobre un curso real, generación completa,
@@ -92,17 +87,20 @@ describe.runIf(RUN)("salones (integración)", () => {
     expect(septiembreTarde?.startsAt.toISOString()).toContain("T21:00:00");
   });
 
-  it("suspender un día corre ESA sesión al final conservando el total", async () => {
+  // La GENERACIÓN con una suspensión en tabla (sin nada dictado, regenerar recrea todo).
+  // El camino de Sesiones › Suspensiones, que solo toca lo futuro, se prueba en
+  // suspensiones-integration.test.ts: esta ventana ya pasó.
+  it("una suspensión en tabla corre ESA sesión al final conservando el total", async () => {
     const antes = await detalleSalon(classroomId);
     const martesAntes = antes.sesiones.filter((s) => s.fecha === "2026-08-11");
     expect(martesAntes).toHaveLength(1);
 
-    await suspenderDia({
-      actorUserId: ACTOR,
-      classroomId,
-      fecha: "2026-08-11",
-      motivo: "corte de luz programado",
-    });
+    await execute(
+      `INSERT INTO scheduling_suspension (id, classroom_id, fecha, motivo)
+       VALUES ($1, $2, '2026-08-11', 'corte de luz programado')`,
+      [newId(), classroomId],
+    );
+    await regenerarSesiones({ actorUserId: ACTOR, classroomId });
 
     const despues = await detalleSalon(classroomId);
     expect(despues.sesiones).toHaveLength(36); // total intacto

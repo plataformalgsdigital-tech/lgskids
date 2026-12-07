@@ -174,9 +174,10 @@ async function salonesCandidatos(paises: string[], fecha?: string): Promise<Salo
 }
 
 /** Niños con matrícula ACTIVA cuyo contrato vence ANTES de esa fecha. */
-async function conflictosDeContrato(
+export async function conflictosDeContrato(
   classroomId: string,
   finDeseado: string | null,
+  client?: PoolClient,
 ): Promise<ConflictoContrato[]> {
   if (finDeseado === null) return [];
   return queryRows<ConflictoContrato>(
@@ -191,6 +192,7 @@ async function conflictosDeContrato(
       ORDER BY ct.final_contrato, p.apellidos, p.nombres
       LIMIT 50`,
     [classroomId, finDeseado],
+    client,
   );
 }
 
