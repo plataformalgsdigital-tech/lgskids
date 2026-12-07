@@ -290,12 +290,23 @@ export default function DetalleSalonPage() {
         headers: { "Content-Type": "application/json" },
         ...(body !== undefined && { body: JSON.stringify(body) }),
       });
-      const data: { sesiones?: number; error?: { message: string } } = await res.json();
+      const data: {
+        sesiones?: number;
+        soloFuturas?: boolean;
+        finNuevo?: string | null;
+        error?: { message: string };
+      } = await res.json();
       if (!res.ok) {
         setError(data.error?.message ?? "La operación falló.");
         return;
       }
-      setAviso(`Listo: ${data.sesiones} sesiones regeneradas.`);
+      setAviso(
+        ruta === "suspend"
+          ? `Día suspendido: la sesión se corrió al final del curso (última clase: ${data.finNuevo ?? "—"}).`
+          : data.soloFuturas
+            ? `Listo: el curso ya está en marcha, así que solo se ajustaron las sesiones futuras (${String(data.sesiones)} agregadas); lo dictado no se tocó.`
+            : `Listo: ${String(data.sesiones)} sesiones regeneradas.`,
+      );
       await cargar();
     } catch {
       setError("Error de conexión.");

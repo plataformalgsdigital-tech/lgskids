@@ -57,7 +57,7 @@ const TARJETAS: Tarjeta[] = [
   },
   {
     titulo: "Suspensiones",
-    desc: "Suspender una sesión con motivo y regenerar el salón. Hoy se hace desde el calendario.",
+    desc: "Suspender clases por campaña, curso, salón, guía y fecha: se corren al final del curso, con previo del impacto. Reactivar las futuras.",
     emoji: "⛔",
     color: "var(--lgs-magenta)",
     href: "/panel/sesiones/suspensiones",

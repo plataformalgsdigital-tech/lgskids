@@ -123,6 +123,15 @@ export const OPCIONES_MENU = [
     "salones.gestionar",
   ]),
   op("menu.sesiones", "op.sesiones.suspensiones", "Suspensiones", ["salones.gestionar"]),
+  op("menu.sesiones", "op.sesiones.suspender", "Suspensiones: suspender y reactivar sesiones", [
+    "salones.gestionar",
+  ]),
+  op(
+    "menu.sesiones",
+    "op.sesiones.suspender_pasadas",
+    "Suspensiones: suspender clases pasadas que no se dictaron",
+    ["salones.gestionar"],
+  ),
   op("menu.sesiones", "op.sesiones.feriados", "Feriados", ["salones.gestionar"]),
   op("menu.sesiones", "op.sesiones.feriados_crear", "Feriados: crear y quitar feriados propios", [
     "salones.gestionar",
@@ -394,7 +403,10 @@ export const CODIGOS_OP: readonly OpCode[] = OPCIONES_MENU.map((o) => o.permiso)
  * superadmin y admin (la migración hace lo mismo). Se abren a otro rol
  * marcándolas en Roles y permisos.
  */
-export const OPCIONES_SOLO_ADMIN: ReadonlySet<string> = new Set(["op.kids.agendar_sobrecupo"]);
+export const OPCIONES_SOLO_ADMIN: ReadonlySet<string> = new Set([
+  "op.kids.agendar_sobrecupo",
+  "op.sesiones.suspender_pasadas",
+]);
 
 export function esOpcion(code: string): boolean {
   return BASE_DE_OPCION.has(code);

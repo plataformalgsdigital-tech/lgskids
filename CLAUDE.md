@@ -2802,9 +2802,48 @@ obligatorio** y uno o varios países (CL, CO, EC, PE). Vale solo para esa fecha 
 - Prueba: `contracts/tests/feriados-propios-integration.test.ts` (usa un DOMINGO, que ningún salón real
   dicta, para no mover datos de otros): previo, conflicto de contrato, lo pasado conserva sus ids,
   total conservado, numeración 1..N, pendiente derivado, regenerar tras ampliar el contrato y quitar.
-- **Riesgo ya existente, sin tocar**: `regenerarSesiones` y `suspenderDia` SÍ borran y recrean todo el
-  salón (también lo pasado) y no se bloquean con asistencia, a diferencia de "Fin del Programa". Con un
-  curso en marcha conviene revisarlos.
+- **Corregido el 2026-12-07** (ver "Suspensiones"): `suspenderDia` y `regenerarSesiones` borraban y
+  recreaban todo el salón —también lo dictado, con su asistencia en cascada—. Ahora suspender usa este
+  mismo plan de futuras, y regenerar lo usa en cuanto el salón tiene una sesión con asistencia o cerrada
+  (sin nada dictado sigue recreando todo).
+
+## Suspensiones (2026-12-07)
+
+Académica › Sesiones › **Suspensiones** (`/panel/sesiones/suspensiones`; antes "En construcción"), como
+"Suspende Sesión" de MOSAICO. Núcleo en `scheduling/application/suspensiones.ts`; migración
+`20261207000000_suspensiones` (`scheduling_suspension.creado_por` y `.pasada`, y dos opciones).
+
+- **Qué hace**: suspender un día de un salón = ese día no se dicta y la sesión se corre AL FINAL del curso
+  para todos sus niños (total conservado, `final_curso` intacto, regla 1). La fecha queda en
+  `scheduling_suspension` y la generación la descuenta como un feriado del salón; la lección que no se
+  dio pasa sola a la clase siguiente (se deriva del puesto).
+- **Solo lo FUTURO**: usa `planDeFuturas` (el de Feriados propios). Antes `suspenderDia` regeneraba el
+  salón entero y se llevaba en silencio la asistencia de lo ya dictado (ON DELETE CASCADE). Lo dictado
+  conserva id, asistencia y cierre. Si la clase no se puede correr porque el final cae en el pasado
+  (curso terminado, salón dormido), se BLOQUEA: no se crean clases hacia atrás.
+- **Pantalla**: filtros Campaña, Curso, Salón (con horario), Guía (efectivo de la sesión), Fecha y
+  "Hasta" opcional (máx. 93 días) → lista de clases del HORARIO para marcar → **previo por salón**
+  (`POST /api/scheduling/suspensiones/previo`: lo que se quita, lo que se agrega al final, el nuevo fin,
+  los niños y el porqué de un bloqueo) → motivo (5–300) y confirmar (`POST /api/scheduling/suspensiones`).
+  Cada salón va en su propia transacción y se reevalúa con las sesiones BLOQUEADAS (el guía pudo pasar
+  lista entretanto): si uno falla, los demás siguen y el resultado lo dice por salón. Abajo, las
+  **registradas** (con CSV) y **▶ Reactivar** las que todavía no llegan
+  (`POST …/suspensiones/[id]/reactivar`: la fecha vuelve y se quita la agregada al final; una fecha
+  pasada no se reactiva → sesión extra).
+- **Contrato**: el previo nombra a los niños que con el fin ACTUAL terminaban y con el nuevo ya no (su
+  `final_contrato` vence en medio). Ese salón solo se suspende marcando "Entiendo… y suspendo igual"
+  (`aceptarConflictos`); sin marcarlo no se toca. No deja pendientes (a diferencia de Feriados propios).
+- **Clases PASADAS que no se dictaron**: solo con `op.sesiones.suspender_pasadas` (nace SOLO para
+  superadmin y admin, `OPCIONES_SOLO_ADMIN`) y solo sin asistencia, sin cierre y sin repetición pedida.
+  Se borra esa sesión (copia en la auditoría: id, fecha, hora y guía), se agrega una al final y se
+  renumera también lo pasado (si no, chocaría `UNIQUE (slot_id, numero)`). La suspensión queda `pasada`.
+- **"Suspender este día" del calendario** (salón y modal de la agenda) usa el MISMO camino
+  (`suspenderDia` en `suspensiones.ts`); con conflicto de contrato responde 409 y manda a esta pantalla.
+- Permisos: ver = `salones.gestionar` + `op.sesiones.suspensiones`; suspender/reactivar =
+  `op.sesiones.suspender` (a quien gestiona salones); pasadas = `op.sesiones.suspender_pasadas`.
+  Alcance por país del salón. Auditoría `scheduling.dia_suspendido` (con quita/agrega, fin antes/después,
+  conflictos aceptados y pasadas borradas) y `scheduling.suspension_reactivada`.
+- Prueba: `scheduling/tests/suspensiones-integration.test.ts` (salón de DOMINGO a caballo de hoy).
 
 ## Material Guía (2026-11-17)
 
