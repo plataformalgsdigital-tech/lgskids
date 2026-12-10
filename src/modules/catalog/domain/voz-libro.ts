@@ -170,12 +170,12 @@ export function frasesDelLibro(html: string): FraseLibro[] {
   const obj = (v: unknown): Record<string, unknown> =>
     typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
 
+  // Libros corregidos: `D.audio` es la lista EXPLÍCITA de lo que se dice (texto y quién).
+  for (const a of D === null ? [] : lista(D["audio"])) {
+    const e = obj(a);
+    add(e["texto"], QUIEN[String(e["who"])] ?? "GUIA");
+  }
   if (D !== null && Array.isArray(D["pages"])) {
-    // Libros corregidos: `D.audio` es la lista EXPLÍCITA de lo que se dice (texto y quién).
-    for (const a of lista(D["audio"])) {
-      const e = obj(a);
-      add(e["texto"], QUIEN[String(e["who"])] ?? "GUIA");
-    }
     // JUNIOR: primero lo que dicen los personajes.
     for (const p of lista(D["pages"])) {
       const pagina = obj(p);
@@ -292,6 +292,7 @@ r.onerror=function(ev){S.speaking=false;llamar(u.onerror,ev);};S.speaking=true;r
 function decir(u){var c=lgsClaveVoz(u.text);
 if(!base||!disp[c]){dispositivo(u);return;}
 var a=new Audio("audios/"+c+".mp3");audio=a;S.speaking=true;
+if(Number(u.rate)>0&&Number(u.rate)<0.8){a.playbackRate=Number(u.rate);}
 a.onended=function(){if(audio===a){audio=null;S.speaking=false;llamar(u.onend,{});}};
 a.onerror=function(){if(audio===a){audio=null;dispositivo(u);}};
 llamar(u.onstart,{});var p=a.play();

@@ -42,7 +42,7 @@ import { PUENTE_VOZ } from "./voz-libro";
  *     actualizaciones del panel sin recargar el libro (2026-11-06).
  * 5 = contexto del pasaporte de Rookie (`LGS_KIDS_PASSPORT_CONTEXT`) (2026-11-07).
  */
-export const VERSION_PUENTE = "5";
+export const VERSION_PUENTE = "6";
 
 /** La URL del libro con la versión del puente (ver `VERSION_PUENTE`). */
 export function urlLibroConPuente(url: string): string {

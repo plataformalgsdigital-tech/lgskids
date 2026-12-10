@@ -127,6 +127,28 @@ describe.runIf(RUN)("proyectos del libro (integración)", () => {
     await closePool();
   });
 
+  it("YOUNGSTER Rookie: el servidor no guarda un cuarto intento de evaluación", async () => {
+    const clave = clavesLibro("ROOKIE").progreso;
+    const enviar = (ids: string[]) =>
+      sincronizarLibroAlumno({
+        childPersonId: nino,
+        curso: "YOUNGSTER",
+        nivel: "ROOKIE",
+        datos: {
+          [clave]: JSON.stringify({
+            attempts: { "1": ids.map((id) => ({ attempt_id: id, score_percent: 50 })) },
+          }),
+        },
+      });
+    await enviar(["i1", "i2"]);
+    await enviar(["i3", "i4"]); // otro dispositivo, con el almacenamiento limpio
+    const d = await datosLibroParaAlumno(nino, "YOUNGSTER", "ROOKIE");
+    const guardado = JSON.parse(d.inyectar[clave] ?? "{}") as {
+      attempts: Record<string, { attempt_id: string }[]>;
+    };
+    expect(guardado.attempts["1"]?.map((x) => x.attempt_id)).toEqual(["i1", "i2", "i3"]);
+  });
+
   it("el libro recibe su identidad y las claves de solo lectura", async () => {
     const d = await datosLibroParaAlumno(nino, "JUNIOR", NIVEL);
     expect(d.conIdentidad).toBe(true);

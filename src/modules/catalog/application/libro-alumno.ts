@@ -22,6 +22,8 @@ import {
   conRechazos,
   contextoAlumno,
   contextoPasaporteRookie,
+  custodiaIntentos,
+  fusionarEvaluacionesLibro,
   leerProyectosLibro,
   planificarEntregas,
   problemaRevision,
@@ -265,6 +267,11 @@ export async function datosLibroParaAlumno(
       })),
     }),
   };
+  // Donde la plataforma cuida los intentos, su historial vuelve al libro al abrirlo.
+  const evaluaciones = estado.get(k.progreso);
+  if (custodiaIntentos(curso, nivel) && evaluaciones !== undefined) {
+    inyectar[k.progreso] = evaluaciones.valor;
+  }
   // Champion, Elite y Legendary leen su clave de pasaporte con la MISMA
   // identidad. Rookie lo emite con un contexto confirmado por la plataforma.
   let pasaporte: ContextoPasaporteRookie | null = null;
@@ -272,6 +279,7 @@ export async function datosLibroParaAlumno(
     inyectar[k.pasaporte] = contexto;
   } else {
     pasaporte = contextoPasaporteRookie({
+      curso,
       alumno,
       unidades: resumenEvaluacionesLibro(estado.get(k.progreso)?.valor),
       proyectosAprobados: [
@@ -313,9 +321,14 @@ export async function sincronizarLibroAlumno(input: {
       [`libro:${childPersonId}:${curso}:${nivel}`],
       tx,
     );
-    for (const [clave, valor] of Object.entries(input.datos)) {
-      if (!permitidas.has(clave) || typeof valor !== "string" || valor.length > TOPE_VALOR)
+    for (const [clave, enviado] of Object.entries(input.datos)) {
+      if (!permitidas.has(clave) || typeof enviado !== "string" || enviado.length > TOPE_VALOR)
         continue;
+      let valor = enviado;
+      if (clave === k.progreso && custodiaIntentos(curso, nivel)) {
+        const guardado = (await estadoGuardado(childPersonId, curso, nivel, tx)).get(clave);
+        valor = fusionarEvaluacionesLibro(guardado?.valor, enviado).valor;
+      }
       await execute(
         `INSERT INTO ${ESTADO} (child_person_id, curso, nivel, clave, valor)
          VALUES ($1, $2::catalog_course_tipo, $3, $4, $5)
