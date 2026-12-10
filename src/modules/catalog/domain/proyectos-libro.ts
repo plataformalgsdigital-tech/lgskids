@@ -351,7 +351,7 @@ export function revisionesParaLibro(input: {
  * puede fabricar. Sin eso el libro muestra "pendiente de confirmación".
  */
 export interface ContextoPasaporteRookie {
-  course: "JUNIOR";
+  course: "JUNIOR" | "YOUNGSTER";
   level: "Rookie";
   student: AlumnoLibro;
   verified: boolean;
@@ -366,13 +366,15 @@ export interface ContextoPasaporteRookie {
 }
 
 export function contextoPasaporteRookie(input: {
+  /** Cada libro de Rookie solo acepta el contexto de SU curso. */
+  curso: string;
   alumno: AlumnoLibro;
   unidades: readonly UnidadLibro[];
   /** Unidades con el proyecto aprobado por el guía (registro del servidor). */
   proyectosAprobados: readonly number[];
 }): ContextoPasaporteRookie {
   return {
-    course: "JUNIOR",
+    course: input.curso === "YOUNGSTER" ? "YOUNGSTER" : "JUNIOR",
     level: "Rookie",
     student: { id: input.alumno.id, name: input.alumno.name, username: input.alumno.username },
     verified: UNIDADES_PROYECTO.every((u) => input.proyectosAprobados.includes(u)),
@@ -476,4 +478,89 @@ export function conRechazos(
     }
   }
   return JSON.stringify(o);
+}
+
+// ── Tope de intentos de las evaluaciones del libro ──────────────────────────
+
+/** Intentos por evaluación. Hoy no hay autorización para un cuarto. */
+export const INTENTOS_EVALUACION = 3;
+const EVALUACIONES_LIBRO = ["1", "2", "3", "4", "pop", "levelup"];
+
+/** Libros cuyo historial de intentos custodia la plataforma. */
+export function custodiaIntentos(curso: string, nivel: string): boolean {
+  return curso === "YOUNGSTER" && nivel.toUpperCase() === "ROOKIE";
+}
+
+interface Intento {
+  attempt_id: string;
+  score_percent: number;
+}
+
+function objetoJson(valor: string | null | undefined): Record<string, unknown> | null {
+  try {
+    const p: unknown = JSON.parse(valor ?? "");
+    return typeof p === "object" && p !== null && !Array.isArray(p)
+      ? (p as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function intentosDe(o: Record<string, unknown> | null, evaluacion: string): Intento[] {
+  const mapa = o?.["attempts"];
+  if (typeof mapa !== "object" || mapa === null) return [];
+  const lista = (mapa as Record<string, unknown>)[evaluacion];
+  if (!Array.isArray(lista)) return [];
+  return lista.filter((x): x is Intento => {
+    if (typeof x !== "object" || x === null) return false;
+    const i = x as Record<string, unknown>;
+    return (
+      typeof i["attempt_id"] === "string" &&
+      i["attempt_id"].length > 0 &&
+      i["attempt_id"].length <= 100 &&
+      typeof i["score_percent"] === "number" &&
+      i["score_percent"] >= 0 &&
+      i["score_percent"] <= 100
+    );
+  });
+}
+
+/**
+ * Une lo guardado con lo que manda el navegador: lo registrado NUNCA se borra
+ * (limpiar el navegador no devuelve intentos) y lo nuevo entra solo mientras
+ * queden. El puntaje sigue siendo lo que reporta el libro: esto cuida la CUENTA.
+ */
+export function fusionarEvaluacionesLibro(
+  guardado: string | null | undefined,
+  enviado: string,
+): { valor: string; rechazados: { evaluacion: string; attempt_id: string }[] } {
+  const previo = objetoJson(guardado);
+  const nuevo = objetoJson(enviado);
+  const rechazados: { evaluacion: string; attempt_id: string }[] = [];
+  const attempts: Record<string, Intento[]> = {};
+  for (const evaluacion of EVALUACIONES_LIBRO) {
+    const lista = intentosDe(previo, evaluacion);
+    const ya = new Set(lista.map((i) => i.attempt_id));
+    for (const i of intentosDe(nuevo, evaluacion)) {
+      if (ya.has(i.attempt_id)) continue;
+      if (lista.length >= INTENTOS_EVALUACION) {
+        rechazados.push({ evaluacion, attempt_id: i.attempt_id });
+        continue;
+      }
+      ya.add(i.attempt_id);
+      lista.push(i);
+    }
+    if (lista.length > 0) attempts[evaluacion] = lista;
+  }
+  const base = nuevo ?? previo ?? {};
+  const valor = JSON.stringify({
+    v: 2,
+    course: base["course"],
+    level: base["level"],
+    attempts,
+    games: base["games"] ?? {},
+    rewards: base["rewards"] ?? {},
+  });
+  return { valor, rechazados };
 }

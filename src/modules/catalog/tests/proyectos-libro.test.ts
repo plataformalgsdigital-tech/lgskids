@@ -7,6 +7,8 @@ import {
   conRechazos,
   contextoAlumno,
   contextoPasaporteRookie,
+  custodiaIntentos,
+  fusionarEvaluacionesLibro,
   leerProyectosLibro,
   nivelDelLibro,
   planificarEntregas,
@@ -163,7 +165,12 @@ describe("pasaporte de Rookie (confirmación de la plataforma)", () => {
   }));
 
   it("lleva lo que reportó el libro y solo se VERIFICA con los 4 proyectos aprobados", () => {
-    const sinUno = contextoPasaporteRookie({ alumno, unidades, proyectosAprobados: [1, 2, 3] });
+    const sinUno = contextoPasaporteRookie({
+      curso: "JUNIOR",
+      alumno,
+      unidades,
+      proyectosAprobados: [1, 2, 3],
+    });
     expect(sinUno).toMatchObject({ level: "Rookie", award_id: "rookie_compass", verified: false });
     expect(sinUno.units[0]).toEqual({
       unit: 1,
@@ -173,12 +180,22 @@ describe("pasaporte de Rookie (confirmación de la plataforma)", () => {
       reward_delivered: true,
     });
     expect(
-      contextoPasaporteRookie({ alumno, unidades, proyectosAprobados: [1, 2, 3, 4] }).verified,
+      contextoPasaporteRookie({
+        curso: "JUNIOR",
+        alumno,
+        unidades,
+        proyectosAprobados: [1, 2, 3, 4],
+      }).verified,
     ).toBe(true);
   });
 
   it("una unidad sin datos va en cero: el libro no la da por cumplida", () => {
-    const c = contextoPasaporteRookie({ alumno, unidades: [], proyectosAprobados: [1, 2, 3, 4] });
+    const c = contextoPasaporteRookie({
+      curso: "JUNIOR",
+      alumno,
+      unidades: [],
+      proyectosAprobados: [1, 2, 3, 4],
+    });
     expect(c.units).toHaveLength(4);
     expect(c.units[3]).toMatchObject({ score_percent: 0, evaluation_passed: false });
   });
@@ -261,5 +278,42 @@ describe("conRechazos", () => {
   });
   it("sin rechazos no toca nada", () => {
     expect(conRechazos(base, [])).toBe(base);
+  });
+});
+
+describe("tope de intentos de las evaluaciones (YOUNGSTER Rookie)", () => {
+  const i = (id: string) => ({ attempt_id: id, score_percent: 50 });
+  const libro = (attempts: object, extra: object = {}) =>
+    JSON.stringify({ attempts, games: {}, ...extra });
+  const ids = (valor: string, ev: string) =>
+    (JSON.parse(valor) as { attempts: Record<string, { attempt_id: string }[]> }).attempts[ev]?.map(
+      (x) => x.attempt_id,
+    );
+
+  it("la plataforma custodia los intentos solo de YOUNGSTER Rookie", () => {
+    expect(custodiaIntentos("YOUNGSTER", "ROOKIE")).toBe(true);
+    expect(custodiaIntentos("JUNIOR", "ROOKIE")).toBe(false);
+    expect(custodiaIntentos("YOUNGSTER", "ELITE")).toBe(false);
+  });
+
+  it("rechaza el cuarto intento, en la misma petición o en una posterior", () => {
+    const tres = fusionarEvaluacionesLibro(null, libro({ "1": [i("a"), i("b"), i("c"), i("d")] }));
+    expect(ids(tres.valor, "1")).toEqual(["a", "b", "c"]);
+    expect(tres.rechazados).toEqual([{ attempt_id: "d", evaluacion: "1" }]);
+    const despues = fusionarEvaluacionesLibro(tres.valor, libro({ "1": [i("z")] }));
+    expect(ids(despues.valor, "1")).toEqual(["a", "b", "c"]);
+  });
+
+  it("borrar el almacenamiento no devuelve intentos; Pop Quiz y Level Up cuentan aparte", () => {
+    const guardado = libro({ "1": [i("a"), i("b")], pop: [i("p")] });
+    const r = fusionarEvaluacionesLibro(guardado, libro({ levelup: [i("l")] }));
+    expect(ids(r.valor, "1")).toEqual(["a", "b"]);
+    expect(ids(r.valor, "pop")).toEqual(["p"]);
+    expect(ids(r.valor, "levelup")).toEqual(["l"]);
+  });
+
+  it("no acepta que el navegador se conceda más intentos", () => {
+    const r = fusionarEvaluacionesLibro(null, libro({ "1": [i("a")] }, { grants: { "1": 99 } }));
+    expect(r.valor).not.toContain("grants");
   });
 });

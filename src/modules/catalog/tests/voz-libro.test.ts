@@ -238,3 +238,12 @@ describe("frases de un libro corregido (D.audio)", () => {
     expect(textos).not.toContain("A, B, C");
   });
 });
+
+describe("D.audio en un libro de otro formato (YOUNGSTER)", () => {
+  it("lee la lista explícita además de las lecciones", () => {
+    const frases = frasesDelLibro(
+      '<script>const D={lessons:[],listening:[],audio:[{texto:"Twenty-first",who:"guide"}]};</script>',
+    );
+    expect(frases.map((x) => x.texto)).toContain("Twenty-first");
+  });
+});
