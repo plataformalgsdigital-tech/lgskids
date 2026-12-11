@@ -13,12 +13,15 @@ export const ESTILO = `
 .visual{font-size:30px}.zona{display:flex;flex-direction:column;align-items:center;gap:4px}
 .sala{min-height:80px;border:2px dashed #a1b8cb;border-radius:12px;font-size:40px;text-align:center;padding:12px;margin-bottom:12px;background:#fff8e8}
 .mapa-paises{position:relative;margin:12px auto;background:#bfe0f2;border-radius:12px;overflow:hidden}
-.mapa-paises svg{display:block;width:100%}.mapa-paises polygon{fill:#d9e8c3;stroke:#7f9c6a;stroke-width:.3;vector-effect:non-scaling-stroke}
+.mapa-paises svg{display:block;width:100%}.mapa-paises path{fill:#d9e8c3;stroke:#7f9c6a;stroke-width:.7;vector-effect:non-scaling-stroke}
+.mapa-paises path.pais{fill:#f3cf7a;stroke:#9a6f1d}.mapa-paises path.toca{cursor:pointer}.mapa-paises path.toca:hover{fill:#f0b53d}
+.recuadro{position:absolute;margin:0;padding:0;min-height:0;background:transparent;border:2px dashed #173a63;border-radius:8px;color:#173a63}.recuadro:hover{background:rgba(255,255,255,.25)}
+.recuadro span{position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:6px;background:#fff;font-size:11px;font-weight:700}
 .punto{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;font-size:11px;border:2px solid #fff}
 .parcial{font-size:90px;line-height:1;margin:8px 0}.parcial span{display:inline-block;clip-path:inset(0 42% 0 0)}
 .requisitos{list-style:none;padding:0;display:grid;gap:8px}
 .requisitos li{display:flex;gap:10px;align-items:center;padding:10px 14px;border:2px solid var(--line);border-radius:12px;flex-wrap:wrap}
 .requisitos li.hecho{border-color:#9fd3b0;background:#f0faf3}
 details>summary{min-height:32px}
-@media(max-width:480px){.numeros{grid-template-columns:repeat(5,minmax(0,1fr))}.tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))}.punto{width:22px;height:22px;min-height:22px;font-size:10px}}
+@media(max-width:480px){.recuadro span{display:none}.numeros{grid-template-columns:repeat(5,minmax(0,1fr))}.tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))}.punto{width:22px;height:22px;min-height:22px;font-size:10px}}
 `;
