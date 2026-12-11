@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PERMISOS, getAccessProfile } from "@/modules/access";
-import { verificarAccesoGuia } from "@/modules/attendance";
+import { listaDeSesion, verificarAccesoGuia } from "@/modules/attendance";
+import { autorizarMisiones, unidadMapa } from "@/modules/catalog";
 import { bootstrapIdentity } from "@/modules/identity";
 import {
   cerrarSesion,
@@ -34,6 +35,53 @@ async function sessionIdDe(context: unknown): Promise<string> {
 
 function ipDe(request: Request): string | null {
   return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+}
+
+/**
+ * Al REGISTRAR la sesión se abre la misión de su unidad a TODA la lista —vinieran
+ * o no—: el niño que faltó también necesita el libro y el cuaderno de lo que se
+ * dio. La unidad y el nivel son los de la LECCIÓN de la sesión (derivada del
+ * catálogo), no los que cada niño trae en curso.
+ *
+ * No puede tumbar el registro: la sesión ya quedó cerrada. Si algo falla, o la
+ * clase no tiene una unidad con parada en el mapa (repaso, evaluación, club), el
+ * guía la abre a mano con "Abrir misión". Abrir de nuevo no duplica y se puede
+ * cerrar lo abierto.
+ */
+async function abrirMisionAlRegistrar(
+  sessionId: string,
+  userId: string,
+  ip: string | null,
+): Promise<{ abierta: boolean; unidad?: number; nivel?: string; ninos?: number; motivo?: string }> {
+  try {
+    const { sesion, lista } = await listaDeSesion(sessionId);
+    const nivel = sesion.leccionNivel;
+    const parada = unidadMapa(
+      sesion.leccionUnidad,
+      sesion.cursoTipo ?? undefined,
+      nivel ?? undefined,
+    );
+    if (nivel === null || parada === null) {
+      return { abierta: false, motivo: "La lección de esta sesión no tiene una unidad del mapa." };
+    }
+    if (lista.length === 0) return { abierta: false, motivo: "La sesión no tiene niños." };
+    const resultados = await autorizarMisiones({
+      actorUserId: userId,
+      childPersonIds: lista.map((f) => f.childPersonId),
+      parada,
+      nivel,
+      sessionId,
+      ip,
+    });
+    return {
+      abierta: true,
+      unidad: parada,
+      nivel,
+      ninos: resultados.filter((r) => r.nivel !== null && r.noAplica !== true).length,
+    };
+  } catch {
+    return { abierta: false, motivo: "No se pudo abrir la misión; ábrela con «Abrir misión»." };
+  }
 }
 
 /** GET — estado del registro y solicitudes de repetición de la sesión. */
@@ -83,16 +131,15 @@ export const POST = handlerWithAuth(async (request, auth, context) => {
 
   if (body.accion === "cerrar") {
     profile.requireOpcion("op.calendario.registrar");
-    return json(
-      await cerrarSesion({
-        actorUserId: auth.userId,
-        sessionId,
-        horaReal: body.horaReal,
-        nota: body.nota ?? null,
-        sinAsistentes: body.sinAsistentes,
-        ip,
-      }),
-    );
+    const registro = await cerrarSesion({
+      actorUserId: auth.userId,
+      sessionId,
+      horaReal: body.horaReal,
+      nota: body.nota ?? null,
+      sinAsistentes: body.sinAsistentes,
+      ip,
+    });
+    return json({ ...registro, mision: await abrirMisionAlRegistrar(sessionId, auth.userId, ip) });
   }
   if (body.accion === "reabrir") {
     // Deshacer un cierre es corrección administrativa, no tarea del guía.
