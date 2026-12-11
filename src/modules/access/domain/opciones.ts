@@ -231,6 +231,7 @@ export const OPCIONES_MENU = [
   // ── Operación › Kids ──────────────────────────────────────────────────
   op("menu.kids", "op.kids.csv", "Descargar CSV", ["personas.ver"]),
   op("menu.kids", "op.kids.academic_info", "Pestaña Academic Info", ["personas.ver"]),
+  op("menu.kids", "op.kids.administrative_info", "Pestaña Administrative Info", ["contratos.ver"]),
   op("menu.kids", "op.kids.editar_datos", "Editar datos del niño y del apoderado", [
     "personas.gestionar",
   ]),

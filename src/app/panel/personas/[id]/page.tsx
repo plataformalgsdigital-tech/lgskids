@@ -6,6 +6,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { apiFetch } from "@/ui/api-fetch";
 import { usePermisos } from "@/ui/permisos";
 import { numeroContrato } from "@/ui/numero-contrato";
+import { ResumenMatricula } from "../../contratos/[id]/ResumenMatricula";
 import { ClaveConsultada, type ConsultaClave } from "../../usuarios/comunes";
 import { AcademicInfo } from "./AcademicInfo";
 import { EditarDatosModal } from "./EditarDatosModal";
@@ -130,7 +131,7 @@ export default function DetalleNinoPage() {
   const [editandoDatos, setEditandoDatos] = useState(false);
   const { puede } = usePermisos();
   const [enviandoCredenciales, setEnviandoCredenciales] = useState(false);
-  const [pestana, setPestana] = useState<"general" | "academic">("general");
+  const [pestana, setPestana] = useState<"general" | "academic" | "administrative">("general");
   /** Sube cuando Academic Change mueve al niño: la ficha se vuelve a leer. */
   const [recarga, setRecarga] = useState(0);
   const [clave, setClave] = useState<ConsultaClave | null>(null);
@@ -335,10 +336,12 @@ export default function DetalleNinoPage() {
           [
             ["general", "General Info"],
             ["academic", "Academic Info"],
+            ["administrative", "Administrative Info"],
           ] as const
         )
-          // La pestaña Academic Info es una opción propia (Roles › Operación › Kids).
+          // Academic y Administrative Info son opciones propias (Roles › Operación › Kids).
           .filter(([clave]) => clave !== "academic" || puede("op.kids.academic_info"))
+          .filter(([clave]) => clave !== "administrative" || puede("op.kids.administrative_info"))
           .map(([clave, texto]) => (
             <button
               key={clave}
@@ -389,6 +392,91 @@ export default function DetalleNinoPage() {
           salon={nino.salon}
           onCambio={() => setRecarga((n) => n + 1)}
         />
+      )}
+
+      {pestana === "administrative" && puede("op.kids.administrative_info") && (
+        <>
+          {/* Contrato */}
+          <section style={{ ...card, marginTop: "1rem" }}>
+            <h2 style={{ fontSize: "1.1rem", margin: 0 }}>Contrato</h2>
+            <Grid>
+              {/* De LGS: su número y, aparte, el documento del niño que LGS le
+              agrega. Del panel de KIDS: el N° interno, que es el único. */}
+              {nc.origen === "LGS" ? (
+                <>
+                  <Dato etiqueta="N° LGS">{nc.numero}</Dato>
+                  <Dato etiqueta="Beneficiario (documento)">{nc.documento ?? "—"}</Dato>
+                </>
+              ) : (
+                <Dato etiqueta="N° de contrato">{nc.numero}</Dato>
+              )}
+              <Dato etiqueta="Curso">{cursoLabel(nino.tipoCurso)}</Dato>
+              <Dato etiqueta="Fecha contrato (Reserva)">{nino.inicio ?? "—"}</Dato>
+              <Dato etiqueta="Fecha final contrato">{nino.finalContrato ?? "—"}</Dato>
+              <Dato etiqueta="Fecha de reserva">{nino.fechaReserva ?? "—"}</Dato>
+              <Dato etiqueta="Fecha de aprobación">{nino.fechaAprobacion ?? "—"}</Dato>
+              <Dato etiqueta="Estado">{nino.contratoEstado ?? "—"}</Dato>
+              <Dato etiqueta="Firmado">{nino.firmado === true ? "Sí" : "No"}</Dato>
+            </Grid>
+          </section>
+
+          {/* Apoderados */}
+          <section style={{ ...card, marginTop: "1rem" }}>
+            <h2 style={{ fontSize: "1.1rem", margin: 0 }}>
+              Apoderado{nino.apoderados.length !== 1 ? "s" : ""}
+            </h2>
+            {nino.apoderados.length === 0 ? (
+              <p style={{ color: "var(--texto-suave)", marginTop: "0.6rem" }}>
+                Sin apoderados registrados.
+              </p>
+            ) : (
+              <div
+                style={{
+                  marginTop: "0.6rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.5rem",
+                }}
+              >
+                {nino.apoderados.map((a, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      padding: "0.6rem 0.85rem",
+                      border: "1px solid #edf0f6",
+                      borderRadius: "0.6rem",
+                    }}
+                  >
+                    <strong>{a.nombre}</strong>
+                    {a.parentesco !== null && (
+                      <span style={{ color: "var(--texto-suave)" }}> ({a.parentesco})</span>
+                    )}
+                    <div style={{ fontSize: "0.83rem", color: "var(--texto-suave)" }}>
+                      {a.docTipo} {a.docNumero}
+                      {a.telefono !== null && ` · tel. ${a.telefono}`}
+                      {a.email !== null && ` · ${a.email}`}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Resumen de matrícula: SOLO este niño. Hold, extender, inactivar, salón y
+              curso caen sobre su contrato y, si viene de LGS, se reflejan allá. */}
+          <section style={{ ...card, marginTop: "1rem" }}>
+            <h2 style={{ fontSize: "1.1rem", margin: "0 0 0.8rem" }}>Resumen de matrícula</h2>
+            {nino.contractId === null ? (
+              <p style={{ color: "var(--texto-suave)", margin: 0 }}>Sin contrato.</p>
+            ) : (
+              <ResumenMatricula
+                contractId={nino.contractId}
+                soloEste
+                onCambio={() => setRecarga((n) => n + 1)}
+              />
+            )}
+          </section>
+        </>
       )}
 
       {pestana === "general" && (
@@ -591,72 +679,6 @@ export default function DetalleNinoPage() {
               <Dato etiqueta="Estado matrícula">{nino.matriculaEstado ?? "—"}</Dato>
               <Dato etiqueta="Próxima sesión">{nino.proximaSesion ?? "sin sesión futura"}</Dato>
             </Grid>
-          </section>
-
-          {/* Contrato */}
-          <section style={{ ...card, marginTop: "1rem" }}>
-            <h2 style={{ fontSize: "1.1rem", margin: 0 }}>Contrato</h2>
-            <Grid>
-              {/* De LGS: su número y, aparte, el documento del niño que LGS le
-              agrega. Del panel de KIDS: el N° interno, que es el único. */}
-              {nc.origen === "LGS" ? (
-                <>
-                  <Dato etiqueta="N° LGS">{nc.numero}</Dato>
-                  <Dato etiqueta="Beneficiario (documento)">{nc.documento ?? "—"}</Dato>
-                </>
-              ) : (
-                <Dato etiqueta="N° de contrato">{nc.numero}</Dato>
-              )}
-              <Dato etiqueta="Curso">{cursoLabel(nino.tipoCurso)}</Dato>
-              <Dato etiqueta="Fecha contrato (Reserva)">{nino.inicio ?? "—"}</Dato>
-              <Dato etiqueta="Fecha final contrato">{nino.finalContrato ?? "—"}</Dato>
-              <Dato etiqueta="Fecha de reserva">{nino.fechaReserva ?? "—"}</Dato>
-              <Dato etiqueta="Fecha de aprobación">{nino.fechaAprobacion ?? "—"}</Dato>
-              <Dato etiqueta="Estado">{nino.contratoEstado ?? "—"}</Dato>
-              <Dato etiqueta="Firmado">{nino.firmado === true ? "Sí" : "No"}</Dato>
-            </Grid>
-          </section>
-
-          {/* Apoderados */}
-          <section style={{ ...card, marginTop: "1rem" }}>
-            <h2 style={{ fontSize: "1.1rem", margin: 0 }}>
-              Apoderado{nino.apoderados.length !== 1 ? "s" : ""}
-            </h2>
-            {nino.apoderados.length === 0 ? (
-              <p style={{ color: "var(--texto-suave)", marginTop: "0.6rem" }}>
-                Sin apoderados registrados.
-              </p>
-            ) : (
-              <div
-                style={{
-                  marginTop: "0.6rem",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "0.5rem",
-                }}
-              >
-                {nino.apoderados.map((a, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      padding: "0.6rem 0.85rem",
-                      border: "1px solid #edf0f6",
-                      borderRadius: "0.6rem",
-                    }}
-                  >
-                    <strong>{a.nombre}</strong>
-                    {a.parentesco !== null && (
-                      <span style={{ color: "var(--texto-suave)" }}> ({a.parentesco})</span>
-                    )}
-                    <div style={{ fontSize: "0.83rem", color: "var(--texto-suave)" }}>
-                      {a.docTipo} {a.docNumero}
-                      {a.telefono !== null && ` · tel. ${a.telefono}`}
-                      {a.email !== null && ` · ${a.email}`}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </section>
         </>
       )}
