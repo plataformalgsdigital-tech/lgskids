@@ -254,6 +254,18 @@ opciones[], correcta}] }] }`). El campo `quiz` de la API es JSON libre: cada edi
   "Copiar enlace" y "Copiar con fecha y hora" (el texto para pegarle a la familia).
   Sale de `detalleNino.siguienteClase`: la primera sesión que aún no termina, sin
   las canceladas sin reemplazo, con el guía y la sala de ESA sesión.
+  **Administrative Info (2026-12-11)**: tercera pestaña de la ficha del niño
+  (`op.kids.administrative_info`, base `contratos.ver`, migración `20261211000000`).
+  Lleva las cajas **Contrato** y **Apoderado** (se movieron de General Info) y el
+  **Resumen de matrícula de ESE niño** (`ResumenMatricula` con `soloEste`, el MISMO
+  componente de `/panel/contratos/[id]`, sin titular ni hermanos): aprobar, matricular,
+  cambiar salón/curso, hold/reactivar, extender e inactivar/activar, cada una con su
+  `op.contratos.*`. **Qué se refleja en LGS** (solo contratos con `external_ref`):
+  hold, reactivar, extender, inactivar/activar (LGS PRIMERO, si rechaza no se guarda),
+  y cambio de salón, cambio de curso y **matricular** (`sincronizarUbicacionConLgs` →
+  `/api/kids-sync/matricula`, best-effort: nunca revierte lo hecho en KIDS; el de
+  matricular vive en `POST /api/enrollment`). **Aprobar NO se refleja**: las reservas
+  de LGS se aprueban en LGS.
   **Dos pestañas (2026-10-03): General Info** (todo lo anterior) y **Academic Info**
   (`personas/[id]/AcademicInfo.tsx`): ubicación (curso, nivel, salón, lección) con
   el botón **Academic Change**, el avance por nivel (completado / convalidado / en
@@ -1219,7 +1231,7 @@ revisado|entrega_autorizada`.
     (puente) y `libro-proyectos-integration.test.ts`. **Trampa al probarlo**: un
     `page.evaluate` de Playwright dentro de la pestaña del libro (origen opaco) se queda
     colgado; manejarlo con clics.
-- **Libro YOUNGSTER Rookie (2026-12-10; el HTML lo sube el equipo en Material del alumno y genera sus voces)**: constructor en `scripts/libros/youngster-rookie/` (`construir.mjs`, `verificar.mjs`, `capa/`, `contenido.mjs`) que genera `…_REVISION.html` sin tocar el original: 18 clases del catálogo, cierre y proyectos con el contrato de Junior, avance migrado por id. El servidor guarda **máximo 3 intentos** por evaluación SOLO en YOUNGSTER·ROOKIE (`custodiaIntentos`/`fusionarEvaluacionesLibro`) y devuelve ese historial al libro. El puente no avisa cuando confirma una entrega (la clave de proyectos no es de solo lectura): el libro la sondea. Detalle y pendientes: `docs/operacion/youngster-rookie.md`.
+- **Libro YOUNGSTER Rookie (2026-12-10; el HTML lo sube el equipo en Material del alumno y genera sus voces)**: constructor en `scripts/libros/youngster-rookie/` (`construir.mjs`, `verificar.mjs`, `capa/`, `contenido.mjs`) que genera `…_REVISION.html` sin tocar el original: 18 clases del catálogo, cierre y proyectos con el contrato de Junior, avance migrado por id. El servidor guarda **máximo 3 intentos** por evaluación SOLO en YOUNGSTER·ROOKIE (`custodiaIntentos`/`fusionarEvaluacionesLibro`) y devuelve ese historial al libro. El puente no avisa cuando confirma una entrega (la clave de proyectos no es de solo lectura): el libro la sondea. Detalle y pendientes: `docs/operacion/youngster-rookie.md`. **Clase 6 «Países y nacionalidades» (2026-12-11)**: el mapa son **Natural Earth 1:50m** (dominio público, `mapa.json` por `generar-mapa.mjs`) con pestañas **World · America · Europe** (en World van dos recuadros para entrar a cada zona, sin marcadores que se encimen) y las 16 tarjetas llevan su **bandera** (flag-icons, MIT, `banderas.json` por `generar-banderas.mjs`, PNG incrustado: los emojis de bandera no se dibujan en Windows). Ambos van DENTRO del libro, porque la caja no deja cargar nada de fuera; preguntas y voces no cambian. Al subirlo sobre un libro ya cargado queda como borrador (Ver nuevo → Publicar).
 - **Correcciones del libro JUNIOR Rookie (2026-12-01, rama `feat/rookie-correcciones`, SIN publicar)**: el libro real está fuera de git, así que las correcciones son un CONSTRUCTOR reproducible con parches por ancla (`scripts/libros/rookie-correcciones/construir.mjs`, `verificar.mjs`; falla si un ancla desaparece) que genera `…_CORREGIDO.html` sin tocar el original. El mapache es **Rocky** (antes «Rooky»; la clave interna del personaje de voz sigue siendo `ROOKY`; migración `20261201000000` corrige las intervenciones sembradas). Plataforma: las entregas registradas viajan al libro con `received_at` (la confirmación real de «proyecto enviado») y las rechazadas vuelven como `rejected` + texto al borrador (`conRechazos`); `frasesDelLibro` lee `D.audio` (texto+quién) y no narra el `intro` de una unidad con `dialog` ni el `say` de páginas con `sayLetters`. Inventario de audio: `docs/operacion/rookie-audio-inventario.csv` (TODO PENDIENTE: nada generado ni escuchado). Detalle por observación y pendientes: `docs/operacion/rookie-correcciones.md`. Subir el libro (Material del alumno › Reemplazar) y correr «Voces del libro» son acciones de la persona.
 - **Comentarios del guía (2026-08-28)**: bajo "Mis próximas clases", del más
   reciente al más antiguo (`comentariosDeGuia`). Devuelve SOLO `comentario_usuario`:
@@ -2092,6 +2104,15 @@ solo servía para completar la ficha.
   progresión (regla 4). Se le agregaron columnas: participación, comentario para el
   alumno, nota privada y "requiere atención". `upsertMarca` usa `COALESCE` para que
   el marcado masivo no borre lo que el guía escribió.
+- **Registrar la sesión ABRE LA MISIÓN sola (2026-12-11)**: al cerrar (`POST
+…/sessions/[id]/registro`, acción `cerrar`) la ruta abre la misión de la unidad de la
+  LECCIÓN de la sesión (`unidadMapa` sobre `leccionUnidad`, en el nivel de esa lección,
+  no el que cada niño trae en curso) a TODA la lista, asistieran o no
+  (`abrirMisionAlRegistrar`, con `autorizarMisiones`). **No puede tumbar el registro**: si
+  falla, o la lección no tiene unidad del mapa (repaso, evaluación, club), la respuesta
+  trae `mision.abierta: false` con el motivo y el guía usa «Abrir misión», que se
+  conserva para casos manuales. Abrir de nuevo no duplica; se puede cerrar. Sin prueba
+  de integración de la ruta; la lógica se probó contra la base local.
 - **Registro de sesión** (`application/registro-sesion.ts`, migraciones
   `20260827000000/…001`): el guía cierra la sesión con la **hora de pared** del salón
   (se sugiere la actual) y una nota. Si no hay ninguna marca, exige confirmación
