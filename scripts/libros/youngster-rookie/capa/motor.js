@@ -363,7 +363,7 @@ function bloqueHtml(b) {
   if (b.t === "cards")
     return (
       cab +
-      `<div class="tarjetas">${b.items.map((x) => `<div class="tarjeta">${x.visual ? color(x.visual) : ""}<b>${esc(x.en)}</b>${x.es ? `<small>${esc(x.es)}</small>` : ""}${escuchaDoble(x.en)}${x.frase ? `<p>${esc(x.frase)}</p>${boton(x.frase)}🔊 Frase</button>` : ""}</div>`).join("")}</div>`
+      `<div class="tarjetas">${b.items.map((x) => `<div class="tarjeta">${x.visual ? color(x.visual) : ""}${D.flags[x.en] ? `<img class="bandera" src="${D.flags[x.en]}" alt="">` : ""}<b>${esc(x.en)}</b>${x.es ? `<small>${esc(x.es)}</small>` : ""}${escuchaDoble(x.en)}${x.frase ? `<p>${esc(x.frase)}</p>${boton(x.frase)}🔊 Frase</button>` : ""}</div>`).join("")}</div>`
     );
   if (b.t === "numeros")
     return (

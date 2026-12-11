@@ -3,6 +3,7 @@ export const ESTILO = `
 .tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tarjeta{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;background:#f7fafc}
 .tarjeta small{color:#526477}.tarjeta p{margin:0;font-size:14px}.tarjeta .visual{font-size:34px;line-height:1.2}
+.tarjeta .bandera{width:64px;height:48px;border-radius:6px;border:1px solid var(--line)}
 .letras .tarjeta{align-items:center}.letra{font-size:30px}
 .muestra{width:42px;height:42px;border-radius:50%;border:2px solid #8aa3b5;display:inline-block}
 .audio-par{display:flex;gap:6px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
