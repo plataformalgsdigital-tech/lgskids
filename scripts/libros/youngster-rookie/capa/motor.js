@@ -363,7 +363,7 @@ function bloqueHtml(b) {
   if (b.t === "cards")
     return (
       cab +
-      `<div class="tarjetas">${b.items.map((x) => `<div class="tarjeta">${x.visual ? color(x.visual) : ""}<b>${esc(x.en)}</b>${x.es ? `<small>${esc(x.es)}</small>` : ""}${escuchaDoble(x.en)}${x.frase ? `<p>${esc(x.frase)}</p>${boton(x.frase)}🔊 Frase</button>` : ""}</div>`).join("")}</div>`
+      `<div class="tarjetas">${b.items.map((x) => `<div class="tarjeta">${x.visual ? color(x.visual) : ""}${D.flags[x.en] ? `<img class="bandera" src="${D.flags[x.en]}" alt="">` : ""}<b>${esc(x.en)}</b>${x.es ? `<small>${esc(x.es)}</small>` : ""}${escuchaDoble(x.en)}${x.frase ? `<p>${esc(x.frase)}</p>${boton(x.frase)}🔊 Frase</button>` : ""}</div>`).join("")}</div>`
     );
   if (b.t === "numeros")
     return (
@@ -591,135 +591,61 @@ function clasificar(bid, qid, k, btn) {
   marcar(qid, ok);
 }
 
-// Mapa esquemático: costas simplificadas y países ubicados por latitud y longitud.
-const TIERRA = [
-  [
-    [-168, 66],
-    [-140, 70],
-    [-95, 72],
-    [-62, 60],
-    [-53, 47],
-    [-70, 43],
-    [-81, 31],
-    [-80, 25],
-    [-97, 26],
-    [-95, 18],
-    [-87, 21],
-    [-83, 10],
-    [-78, 8],
-    [-95, 16],
-    [-110, 23],
-    [-124, 40],
-    [-125, 49],
-    [-150, 60],
-  ],
-  [
-    [-78, 8],
-    [-62, 11],
-    [-50, 0],
-    [-35, -6],
-    [-40, -22],
-    [-48, -28],
-    [-58, -38],
-    [-65, -42],
-    [-69, -55],
-    [-75, -50],
-    [-71, -30],
-    [-70, -18],
-    [-81, -5],
-    [-80, 1],
-  ],
-  [
-    [-9, 37],
-    [-9, 43],
-    [-2, 44],
-    [-5, 48],
-    [8, 55],
-    [10, 58],
-    [28, 60],
-    [40, 56],
-    [40, 42],
-    [28, 41],
-    [23, 36],
-    [19, 42],
-    [13, 45],
-    [18, 40],
-    [15, 38],
-    [8, 44],
-    [0, 39],
-    [-5, 36],
-  ],
-  [
-    [-17, 21],
-    [-6, 36],
-    [11, 37],
-    [32, 31],
-    [43, 12],
-    [51, 12],
-    [40, -3],
-    [36, -24],
-    [20, -35],
-    [12, -17],
-    [9, 4],
-    [-8, 5],
-    [-17, 14],
-  ],
-  [
-    [40, 56],
-    [60, 70],
-    [140, 72],
-    [170, 65],
-    [140, 45],
-    [121, 30],
-    [105, 10],
-    [80, 8],
-    [67, 25],
-    [50, 28],
-    [40, 42],
-  ],
-  [
-    [-82, 23],
-    [-80, 23],
-    [-74, 20],
-    [-78, 20],
-  ],
-  [
-    [113, -22],
-    [130, -12],
-    [145, -15],
-    [153, -28],
-    [140, -38],
-    [115, -34],
-  ],
-];
+// Contornos de Natural Earth (dominio público) en D.map: x = longitud, y = -latitud.
+// [lon0, lat0, ancho, alto, etiqueta, ancho máximo en px]
 const ZONAS = {
-  world: [-180, -60, 360, 140, "Mundo"],
-  america: [-130, -58, 100, 135, "América"],
-  europe: [-12, 34, 34, 26, "Europa"],
+  world: [-180, -58, 360, 142, "World", 900],
+  america: [-130, -58, 100, 135, "America", 460],
+  europe: [-12, 34, 34, 26, "Europe", 720],
 };
 const PAISES_MAPA = D.countries;
+function irZona(bid, zona) {
+  vol[bid].zona = zona;
+  pintarMapa(bid);
+}
 function pintarMapa(bid) {
   const cont = document.getElementById("mapa-" + bid);
   if (!cont) return;
   const b = BLOQUE[bid],
     v = vol[bid],
-    [lon0, lat0, w, h] = ZONAS[v.zona];
-  const x = (lon) => lon - lon0,
-    y = (lat) => lat0 + h - lat;
-  const dentro = PAISES_MAPA.map((p, i) => [p, i]).filter(
-    ([p]) => p[2] >= lon0 && p[2] <= lon0 + w && p[1] >= lat0 && p[1] <= lat0 + h,
-  );
+    [lon0, lat0, w, h, , maximo] = ZONAS[v.zona];
+  const general = v.zona === "world";
+  const izq = (lon) => (100 * (lon - lon0)) / w,
+    arriba = (lat) => (100 * (lat0 + h - lat)) / h;
   const buscado = b.preguntas[v.paso];
-  cont.innerHTML = `<p class="notice" role="status">${buscado ? `Find <b>${esc(buscado)}</b> (${v.paso + 1} / ${b.preguntas.length})` : "✓ ¡Terminaste el mapa!"}</p><div class="row">${Object.entries(
-    ZONAS,
-  )
+  const pestanas = Object.entries(ZONAS)
     .map(
       ([k, z]) =>
-        `<button class="${k === v.zona ? "gold" : "light"}" onclick="vol['${bid}'].zona='${k}';pintarMapa('${bid}')">${z[4]}</button>`,
+        `<button class="${k === v.zona ? "gold" : "light"}" onclick="irZona('${bid}','${k}')">${z[4]}</button>`,
     )
-    .join(
-      "",
-    )}</div><div class="mapa-paises" style="max-width:${v.zona === "america" ? 460 : 900}px"><svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${TIERRA.map((poli) => `<polygon points="${poli.map(([lo, la]) => x(lo) + "," + y(la)).join(" ")}"/>`).join("")}</svg>${dentro.map(([p, i]) => `<button type="button" class="punto" style="left:${(100 * x(p[2])) / w}%;top:${(100 * y(p[1])) / h}%" onclick="punto('${bid}',${i})" aria-label="Marcador ${i + 1}, latitud ${p[1]}, longitud ${p[2]}">${i + 1}</button>`).join("")}</div><p class="muted">Mapa esquemático. Usa Tab y Enter para elegir un marcador; cambia de zona para acercarte.</p>`;
+    .join("");
+  const tierra = D.map
+    .map(([nombre, d]) => {
+      const i = PAISES_MAPA.findIndex((p) => p[0] === nombre);
+      if (i < 0) return `<path d="${d}"/>`;
+      const clic = general ? "" : ` class="pais toca" onclick="punto('${bid}',${i})"`;
+      return `<path d="${d}"${clic || ' class="pais"'}/>`;
+    })
+    .join("");
+  // En la vista general los marcadores se encimarían: ahí solo se elige a qué zona entrar.
+  const encima = general
+    ? ["america", "europe"]
+        .map((k) => {
+          const [lo, la, an, al, etiqueta] = ZONAS[k];
+          return `<button type="button" class="recuadro" style="left:${izq(lo)}%;top:${arriba(la + al)}%;width:${(100 * an) / w}%;height:${(100 * al) / h}%" onclick="irZona('${bid}','${k}')" aria-label="Acercar ${etiqueta}"><span>${etiqueta}</span></button>`;
+        })
+        .join("")
+    : PAISES_MAPA.map((p, i) => [p, i])
+        .filter(([p]) => p[2] >= lon0 && p[2] <= lon0 + w && p[1] >= lat0 && p[1] <= lat0 + h)
+        .map(
+          ([p, i]) =>
+            `<button type="button" class="punto" style="left:${izq(p[2])}%;top:${arriba(p[1])}%" onclick="punto('${bid}',${i})" aria-label="Marcador ${i + 1}, latitud ${p[1]}, longitud ${p[2]}">${i + 1}</button>`,
+        )
+        .join("");
+  const ayuda = general
+    ? "Primero elige dónde está el país: America o Europe."
+    : "Toca el país o su número. Con teclado, usa Tab y Enter.";
+  cont.innerHTML = `<p class="notice" role="status">${buscado ? `Find <b>${esc(buscado)}</b> (${v.paso + 1} / ${b.preguntas.length})` : "✓ ¡Terminaste el mapa!"}</p><div class="row">${pestanas}</div><div class="mapa-paises" style="max-width:${maximo}px"><svg viewBox="${lon0} ${-(lat0 + h)} ${w} ${h}" aria-hidden="true">${tierra}</svg>${encima}</div><p class="muted">${ayuda}</p>`;
 }
 function punto(bid, i) {
   const b = BLOQUE[bid],

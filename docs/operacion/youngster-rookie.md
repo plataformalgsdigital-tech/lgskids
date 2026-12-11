@@ -65,7 +65,7 @@ Las 796 frases se generaron con ElevenLabs **solo en local** (base y almacenamie
 
 - Los cuestionarios anteriores de Pop Quiz y Level Up.
 - El JSON original de actividades de las 4 filas del CSV que llegaron como `[object Object]`.
-- Arte propio para el mapa (hoy esquemático) y para las ilustraciones (hoy emojis).
+- Arte propio para las ilustraciones (hoy emojis). El mapa de países usa los contornos de Natural Earth 1:50m (dominio público): `scripts/libros/youngster-rookie/mapa.json`, que se regenera con `generar-mapa.mjs <geojson>`. Las banderas de las tarjetas son de flag-icons (licencia MIT): `banderas.json`, con `generar-banderas.mjs <carpeta de SVG>`.
 - Los DIGIBOOK (PPSX) de Youngster Rookie están en disco, pero no se abrieron ni se reutilizó su material.
 
 ## Pendiente técnico

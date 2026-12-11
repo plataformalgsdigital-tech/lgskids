@@ -125,6 +125,8 @@ export function datos(original, lineas) {
     numbers: Array.from({ length: 100 }, (_, i) => cardinal(i + 1)),
     tts: Object.fromEntries(Object.entries(NOMBRE_LETRA).map(([L, v]) => [L, v.tts])),
     countries: PAISES.map(([n, , lat, lon]) => [n, lat, lon]),
+    flags: JSON.parse(fs.readFileSync(path.join(aqui, "banderas.json"), "utf8")),
+    map: JSON.parse(fs.readFileSync(path.join(aqui, "mapa.json"), "utf8")),
     rubric: RUBRICA,
     // Correspondencia con el catálogo. La identidad persistente es (curso, nivel, unidad, lección):
     // el UUID del CSV es de la base de donde se exportó y no coincide en otras.
