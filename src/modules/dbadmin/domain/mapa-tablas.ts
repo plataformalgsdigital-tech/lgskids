@@ -61,6 +61,16 @@ export const MAPA_TABLAS: Record<string, EntradaMapa> = {
     para: "Extensiones de vigencia hechas a mano a un contrato.",
     pantalla: "Ficha del contrato › Extender vigencia",
   },
+  contracts_receso: {
+    tema: "Contratos y matrícula",
+    para: "Resesos: suspensión de clases con referencia que corre el final del contrato (rango, días y resultado por salón).",
+    pantalla: "Sesiones › Suspensiones › Resesos",
+  },
+  contracts_receso_contrato: {
+    tema: "Contratos y matrícula",
+    para: "Contratos que un receso extendió (fecha anterior y nueva) o con el error de por qué no.",
+    pantalla: "Sesiones › Suspensiones › Resesos",
+  },
   contracts_enlace_perfil: {
     tema: "Contratos y matrícula",
     para: "Enlaces de creación de perfil enviados al apoderado (estado, con o sin Welcome).",

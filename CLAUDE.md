@@ -2867,6 +2867,28 @@ Académica › Sesiones › **Suspensiones** (`/panel/sesiones/suspensiones`; an
   conflictos aceptados y pasadas borradas) y `scheduling.suspension_reactivada`.
 - Prueba: `scheduling/tests/suspensiones-integration.test.ts` (salón de DOMINGO a caballo de hoy).
 
+## Resesos (2026-12-22)
+
+Académica › Sesiones › Suspensiones › pestaña **🏖 Resesos** (misma pantalla, mismos filtros: campaña, curso, salón,
+guía, Desde/Hasta). Un receso es una SUSPENSIÓN de clases con NOMBRE (**referencia**, obligatoria, 3–80) que además
+**corre el final del contrato** de los niños de esos salones **los días del rango, inclusive** (Desde 22 – Hasta 28 dic
+= 7; sin Hasta = 1; máx. 93). Núcleo: `contracts/application/receso.ts` (`previoReceso`, `crearReceso`,
+`resesosRegistrados`), migración `20261222000000_resesos` (`contracts_receso` con el resultado por salón y
+`contracts_receso_contrato` con fecha anterior/nueva o el error de cada contrato).
+
+- Las clases se suspenden con el MISMO `suspenderSesiones` (solo lo futuro, corre la sesión al final, motivo
+  `Receso «ref»: motivo`; `aceptarConflictos` va en true porque esta misma extensión resuelve ese conflicto).
+- A los niños con matrícula **ACTIVA** y contrato **APROBADO** de cada salón que SÍ se suspendió se les aplica
+  `extenderContrato` (el camino de la ficha: LGS PRIMERO si el contrato viene de LGS). Un salón bloqueado no toca a
+  sus niños; las reservas sin aprobar no se tocan.
+- **No es atómico de punta a punta** (cada salón y cada contrato su transacción; LGS no participa): lo que falle sale en el
+  resultado y se repara desde la ficha (Extender vigencia). Repetir el receso NO duplica la extensión (la fecha ya
+  está suspendida). **No hay "reactivar receso"**: la suspensión se reactiva sola desde Suspensiones, pero el contrato
+  ya corrido NO vuelve (habría que extender/acortar a mano).
+- Opciones `op.sesiones.resesos` (ver, base `salones.gestionar`) y `op.sesiones.resesos_crear` (bases
+  `salones.gestionar` + `contratos.gestionar`). Rutas `GET|POST /api/scheduling/resesos` y `POST …/resesos/previo`.
+  Auditoría `contracts.receso_creado`. Prueba: `contracts/tests/receso-integration.test.ts` (salón de DOMINGO).
+
 ## Material Guía (2026-11-17)
 
 Mantenimiento Académico › **Material Guía** (`/panel/mantenimiento-cursos/material-guia`,
