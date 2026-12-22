@@ -8,6 +8,17 @@
  * api/, ui/) desde otro módulo es una violación verificada en CI.
  */
 export {
+  crearReceso,
+  previoReceso,
+  resesosRegistrados,
+  MOTIVO_RECESO_MAX,
+  REFERENCIA_RECESO_MAX,
+  REFERENCIA_RECESO_MIN,
+  type ImpactoReceso,
+  type RecesoRegistrado,
+  type ResultadoReceso,
+} from "./application/receso";
+export {
   crearContrato,
   crearReservaBeneficiario,
   aprobarContrato,

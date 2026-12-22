@@ -132,6 +132,13 @@ export const OPCIONES_MENU = [
     "Suspensiones: suspender clases pasadas que no se dictaron",
     ["salones.gestionar"],
   ),
+  op("menu.sesiones", "op.sesiones.resesos", "Resesos: ver", ["salones.gestionar"]),
+  op(
+    "menu.sesiones",
+    "op.sesiones.resesos_crear",
+    "Resesos: crear (suspende clases y corre el final del contrato)",
+    ["salones.gestionar", "contratos.gestionar"],
+  ),
   op("menu.sesiones", "op.sesiones.feriados", "Feriados", ["salones.gestionar"]),
   op("menu.sesiones", "op.sesiones.feriados_crear", "Feriados: crear y quitar feriados propios", [
     "salones.gestionar",
