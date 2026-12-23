@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type CSSProperties } from "react";
 import { apiFetch } from "@/ui/api-fetch";
 import { SoloSi } from "@/ui/SoloSi";
+import { BarraTicker } from "@/ui/Ticker";
 
 /**
  * Avisos de la pantalla de login: carrusel de hasta 3 imágenes. Cada aviso se
@@ -72,7 +73,7 @@ async function mensajeError(res: Response, porDefecto: string): Promise<string> 
   return cuerpo.error?.message ?? porDefecto;
 }
 
-export default function AvisoLoginPage() {
+function AvisosImagenes() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -635,5 +636,322 @@ function NuevoAviso({
         {ocupado ? "Guardando…" : "Agregar y publicar"}
       </button>
     </section>
+  );
+}
+
+type EstadoTicker = {
+  texto: string;
+  color: string;
+  activo: boolean;
+  actualizadoEn: string | null;
+  max: number;
+};
+
+/** Pestaña "Ticker": el texto que se desplaza bajo el encabezado del panel. */
+function TickerAdmin() {
+  const [estado, setEstado] = useState<EstadoTicker | null>(null);
+  const [modo, setModo] = useState<"REEMPLAZAR" | "AGREGAR">("REEMPLAZAR");
+  const [texto, setTexto] = useState("");
+  const [color, setColor] = useState("#ffffff");
+  const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    let vigente = true;
+    async function inicial() {
+      try {
+        const res = await apiFetch("/api/catalog/ticker");
+        if (!res.ok) {
+          if (vigente) setError("No se pudo leer el ticker.");
+          return;
+        }
+        const e = (await res.json()) as EstadoTicker;
+        if (!vigente) return;
+        setEstado(e);
+        setColor(e.color);
+      } catch {
+        if (vigente) setError("Error de conexión.");
+      }
+    }
+    void inicial();
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  async function enviar(body: unknown, ok: string): Promise<boolean> {
+    setOcupado(true);
+    setError(null);
+    setAviso(null);
+    try {
+      const res = await apiFetch("/api/catalog/ticker", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        setError(await mensajeError(res, "No se pudo guardar."));
+        return false;
+      }
+      const e = (await res.json()) as EstadoTicker;
+      setEstado(e);
+      setColor(e.color);
+      setAviso(ok);
+      return true;
+    } catch {
+      setError("Error de conexión.");
+      return false;
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function borrar() {
+    if (!window.confirm("¿Borrar el mensaje del ticker? Quedará apagado.")) return;
+    setOcupado(true);
+    setError(null);
+    setAviso(null);
+    try {
+      const res = await apiFetch("/api/catalog/ticker", { method: "DELETE" });
+      if (!res.ok) {
+        setError(await mensajeError(res, "No se pudo borrar."));
+        return;
+      }
+      setEstado((await res.json()) as EstadoTicker);
+      setAviso("Mensaje borrado.");
+    } catch {
+      setError("Error de conexión.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const max = estado?.max ?? 1000;
+  const encendido = estado?.activo === true;
+  const hayTexto = (estado?.texto ?? "") !== "";
+  const previsto =
+    modo === "AGREGAR" && hayTexto && texto.trim() !== ""
+      ? `${estado?.texto ?? ""}   ✦   ${texto.trim()}`
+      : texto.trim();
+  const colorCambio = estado !== null && color !== estado.color;
+
+  return (
+    <div style={{ maxWidth: "48rem" }}>
+      <h1 style={{ fontSize: "1.5rem", fontWeight: 800, marginBottom: "0.35rem" }}>
+        📢 Ticker (texto que se desplaza)
+      </h1>
+      <p style={{ color: "var(--texto-suave)", marginBottom: "1.5rem" }}>
+        Una barra bajo el encabezado del panel de los alumnos y del panel administrativo, con un
+        mensaje que se desplaza. Se detiene al pasar el cursor. Los cambios se ven en cuanto la
+        gente recarga o en un máximo de 5 minutos.
+      </p>
+
+      {error !== null && (
+        <p role="alert" style={{ color: "#c62828", marginBottom: "1rem", fontWeight: 600 }}>
+          {error}
+        </p>
+      )}
+      {aviso !== null && (
+        <p style={{ color: "#1b5e20", marginBottom: "1rem", fontWeight: 600 }}>{aviso}</p>
+      )}
+
+      <section style={caja}>
+        <h2 style={{ fontSize: "1rem", fontWeight: 700, marginBottom: "0.6rem" }}>
+          MENSAJE ACTUAL EN PRODUCCIÓN
+        </h2>
+        {hayTexto ? (
+          <BarraTicker texto={estado?.texto ?? ""} color={estado?.color ?? "#ffffff"} />
+        ) : (
+          <p style={{ color: "var(--texto-suave)" }}>No hay mensaje cargado.</p>
+        )}
+        <p style={{ fontSize: "0.8rem", color: "var(--texto-suave)", marginTop: "0.5rem" }}>
+          Estado:{" "}
+          <strong style={{ color: encendido ? "#1b5e20" : "var(--texto-suave)" }}>
+            {encendido ? "prendido" : "apagado"}
+          </strong>
+          {estado?.actualizadoEn != null &&
+            ` · Última actualización ${estado.actualizadoEn.slice(0, 16)}`}
+        </p>
+        <SoloSi op="op.admin.aviso_login">
+          <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              disabled={ocupado || !hayTexto}
+              onClick={() =>
+                void enviar(
+                  { activo: !encendido },
+                  encendido ? "Ticker apagado." : "Ticker prendido.",
+                )
+              }
+              style={{
+                ...botonChico,
+                fontWeight: 700,
+                color: encendido ? "#c62828" : "#1b5e20",
+              }}
+            >
+              {encendido ? "Apagar ticker" : "Prender ticker"}
+            </button>
+            <button
+              type="button"
+              disabled={ocupado || !hayTexto}
+              onClick={() => void borrar()}
+              style={{ ...botonChico, color: "#c62828", borderColor: "#f1b5b5" }}
+            >
+              Borrar mensaje
+            </button>
+          </div>
+        </SoloSi>
+      </section>
+
+      <SoloSi op="op.admin.aviso_login">
+        <section style={caja}>
+          <h2 style={{ fontSize: "1rem", fontWeight: 700, marginBottom: "0.75rem" }}>
+            EDITAR MENSAJE
+          </h2>
+          <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
+            {(["REEMPLAZAR", "AGREGAR"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setModo(m)}
+                style={{
+                  ...botonChico,
+                  fontWeight: 700,
+                  background: modo === m ? "var(--lgs-azul)" : "white",
+                  color: modo === m ? "white" : "inherit",
+                  border: modo === m ? "none" : botonChico.border,
+                }}
+              >
+                {m === "REEMPLAZAR" ? "Reemplazar" : "Agregar al final"}
+              </button>
+            ))}
+          </div>
+          <label style={{ fontSize: "0.8rem", color: "var(--texto-suave)" }}>
+            Nuevo mensaje
+            <textarea
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              maxLength={max}
+              rows={3}
+              placeholder={
+                modo === "REEMPLAZAR"
+                  ? "Escribe el nuevo mensaje completo…"
+                  : "Escribe lo que quieres sumar al final del mensaje actual…"
+              }
+              style={{ ...input, resize: "vertical", fontFamily: "inherit" }}
+            />
+          </label>
+          <p
+            style={{
+              textAlign: "right",
+              fontSize: "0.75rem",
+              color: "var(--texto-suave)",
+              margin: "0.2rem 0 0.75rem",
+            }}
+          >
+            {String(texto.length)}/{String(max)}
+          </p>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+            <label style={{ fontSize: "0.85rem", fontWeight: 600 }}>Color de texto</label>
+            <input
+              type="color"
+              value={color}
+              onChange={(e) => setColor(e.target.value)}
+              aria-label="Color de texto"
+              style={{ width: "3rem", height: "2rem", padding: 0, border: "none" }}
+            />
+            <code style={{ fontSize: "0.85rem" }}>{color}</code>
+            <button type="button" onClick={() => setColor("#ffffff")} style={botonChico}>
+              Restablecer blanco
+            </button>
+          </div>
+
+          {previsto !== "" && (
+            <div style={{ marginTop: "1rem" }}>
+              <p
+                style={{ fontSize: "0.8rem", color: "var(--texto-suave)", marginBottom: "0.3rem" }}
+              >
+                Vista previa
+              </p>
+              <BarraTicker texto={previsto} color={color} />
+            </div>
+          )}
+
+          <div style={{ display: "flex", gap: "0.6rem", marginTop: "1rem", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              disabled={ocupado || texto.trim() === ""}
+              onClick={async () => {
+                if (await enviar({ texto, modo, color, activo: true }, "Ticker publicado.")) {
+                  setTexto("");
+                }
+              }}
+              style={{
+                padding: "0.6rem 1.2rem",
+                borderRadius: "0.6rem",
+                border: "none",
+                background: texto.trim() === "" ? "#9e9e9e" : "var(--lgs-azul)",
+                color: "white",
+                fontWeight: 700,
+                cursor: ocupado ? "wait" : "pointer",
+              }}
+            >
+              {ocupado ? "Guardando…" : "Guardar y publicar"}
+            </button>
+            {texto.trim() === "" && colorCambio && hayTexto && (
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => void enviar({ color }, "Color actualizado.")}
+                style={{ ...botonChico, fontWeight: 700 }}
+              >
+                Guardar solo el color
+              </button>
+            )}
+          </div>
+        </section>
+      </SoloSi>
+    </div>
+  );
+}
+
+export default function AvisosPage() {
+  const [pestana, setPestana] = useState<"imagenes" | "ticker">("imagenes");
+  const tab = (id: "imagenes" | "ticker", rotulo: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={pestana === id}
+      onClick={() => setPestana(id)}
+      style={{
+        padding: "0.55rem 1.1rem",
+        border: "none",
+        borderBottom: pestana === id ? "3px solid var(--lgs-azul)" : "3px solid transparent",
+        background: "none",
+        fontWeight: 700,
+        cursor: "pointer",
+        color: pestana === id ? "var(--lgs-azul)" : "var(--texto-suave)",
+      }}
+    >
+      {rotulo}
+    </button>
+  );
+  return (
+    <div>
+      <div
+        role="tablist"
+        style={{
+          display: "flex",
+          gap: "0.25rem",
+          borderBottom: "1px solid #e3e7f0",
+          marginBottom: "1.25rem",
+        }}
+      >
+        {tab("imagenes", "🖼 Imágenes del login")}
+        {tab("ticker", "📢 Ticker")}
+      </div>
+      {pestana === "imagenes" ? <AvisosImagenes /> : <TickerAdmin />}
+    </div>
   );
 }

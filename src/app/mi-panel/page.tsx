@@ -13,6 +13,7 @@ import {
 } from "@/ui/libro-pestana";
 import { apiFetch, irACambiarClaveSiCorresponde } from "@/ui/api-fetch";
 import { cerrarSesion, useReinicioAlVolver } from "@/ui/sesion";
+import { Ticker } from "@/ui/Ticker";
 import { AgendarWelcomeModal } from "../panel/servicio/welcome/AgendarWelcomeModal";
 import { InscripcionClubesModal } from "./InscripcionClubes";
 import { NivelBloqueado } from "./NivelBloqueado";
@@ -1367,6 +1368,7 @@ export default function MiPanelPage() {
           })}
         </div>
       </nav>
+      <Ticker />
 
       {data.matricula === null ? (
         <main style={{ padding: "3rem 1.5rem", textAlign: "center" }}>

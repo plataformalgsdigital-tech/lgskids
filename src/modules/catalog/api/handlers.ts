@@ -50,6 +50,15 @@ import {
   setAvisoLoginActivo,
   type AvisoLogin,
 } from "../application/aviso-login";
+import {
+  TICKER_MAX_CARACTERES,
+  borrarTicker,
+  getTicker,
+  guardarTicker,
+  setTickerActivo,
+  setTickerColor,
+  tickerVigente,
+} from "../application/ticker";
 import { crearCampania } from "../application/crear-campania";
 import { actualizarFechasCampania, eliminarCampania } from "../application/editar-campania";
 import { detalleCampania, listarCampanias } from "../application/consultas";
@@ -851,4 +860,62 @@ export const avisoLoginQuitarHandler = handlerWithAuth(async (request, auth) => 
   const id = request.nextUrl.searchParams.get("id");
   if (id === null || id === "") throw new ValidationError("Falta el id del aviso.");
   return json(estadoAvisoPanel(await quitarAvisoLogin(id, auth.userId)));
+});
+
+// ============================================================
+// Ticker (texto que se desplaza bajo el encabezado del panel)
+// ============================================================
+
+/** GET /api/ticker — cualquier usuario con sesión: el texto vigente o null. */
+export const tickerVigenteHandler = handlerWithAuth(async () => {
+  const v = await tickerVigente();
+  const res = json({ ticker: v });
+  res.headers.set("Cache-Control", "no-store");
+  return res;
+});
+
+/** GET /api/catalog/ticker — estado completo para administración. */
+export const tickerEstadoHandler = handlerWithAuth(async (_request, auth) => {
+  const profile = await getAccessProfile(auth.userId);
+  profile.requirePermission(PERMISOS.CATALOGO_VER);
+  return json({ ...(await getTicker()), max: TICKER_MAX_CARACTERES });
+});
+
+const tickerBodySchema = z.object({
+  /** Con texto: reemplaza o agrega. Sin texto: solo cambia activo/color. */
+  texto: z.string().max(TICKER_MAX_CARACTERES).optional(),
+  modo: z.enum(["REEMPLAZAR", "AGREGAR"]).optional(),
+  color: z.string().optional(),
+  activo: z.boolean().optional(),
+});
+
+/** PUT /api/catalog/ticker — guarda el mensaje y/o prende, apaga o cambia el color. */
+export const tickerGuardarHandler = handlerWithAuth(async (request, auth) => {
+  const profile = await getAccessProfile(auth.userId);
+  profile.requirePermission(PERMISOS.CATALOGO_GESTIONAR);
+  profile.requireOpcion("op.admin.aviso_login");
+  const body = tickerBodySchema.parse(await request.json());
+  const actual = await getTicker();
+  if (body.texto !== undefined && body.texto.trim() !== "") {
+    await guardarTicker({
+      actorUserId: auth.userId,
+      texto: body.texto,
+      modo: body.modo ?? "REEMPLAZAR",
+      color: body.color ?? actual.color,
+      activo: body.activo ?? true,
+    });
+  } else {
+    if (body.color !== undefined) await setTickerColor(body.color, auth.userId);
+    if (body.activo !== undefined) await setTickerActivo(body.activo, auth.userId);
+  }
+  return json({ ...(await getTicker()), max: TICKER_MAX_CARACTERES });
+});
+
+/** DELETE /api/catalog/ticker — borra el mensaje (queda apagado). */
+export const tickerBorrarHandler = handlerWithAuth(async (_request, auth) => {
+  const profile = await getAccessProfile(auth.userId);
+  profile.requirePermission(PERMISOS.CATALOGO_GESTIONAR);
+  profile.requireOpcion("op.admin.aviso_login");
+  await borrarTicker(auth.userId);
+  return json({ ...(await getTicker()), max: TICKER_MAX_CARACTERES });
 });
