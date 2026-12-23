@@ -3059,6 +3059,22 @@ hasta}`), interruptor general en `login_aviso_activo`; cada imagen es un archivo
   `GET/PATCH/POST/DELETE /api/catalog/aviso-login`; login: [AvisosLogin](src/app/login/AvisosLogin.tsx).
   Prueba: `catalog/tests/aviso-login-integration.test.ts`.
 
+## Ticker (2026-12-23)
+
+Texto que se desplaza bajo el encabezado, como el de LGS y MOSAICO: barra oscura con la insignia "📢 LGS" y el
+mensaje en el color elegido (se detiene con el cursor; con "reducir movimiento" queda quieto). Se ve en `/mi-panel`
+(bajo la barra de secciones) y en `/panel` (bajo el buscador). Se configura en **Administración › Avisos de login ›
+pestaña 📢 Ticker** (misma pantalla, MISMA opción `op.admin.aviso_login`: no hay migración de permisos).
+
+- Un solo mensaje (máx. **1000** caracteres), color `#RRGGBB` (por defecto blanco) y interruptor. **Reemplazar** o
+  **Agregar al final** (une con `✦`). Vive en `platform_config` (`ticker_texto|color|activo`); núcleo
+  `catalog/application/ticker.ts`; auditoría `catalog.ticker_guardado`.
+- `GET /api/ticker` (cualquier usuario con sesión, sin caché) entrega el vigente o `null`; `GET|PUT|DELETE
+/api/catalog/ticker` es la administración (ver = `catalogo.ver`, escribir = `catalogo.gestionar` +
+  `op.admin.aviso_login`). Componente `src/ui/Ticker.tsx` (`Ticker` consulta cada 5 min; `BarraTicker` es la barra,
+  también la vista previa del editor). No se muestra en el login (allí van las imágenes).
+- Prueba: `catalog/tests/ticker-integration.test.ts`.
+
 ## Pendientes conocidos
 
 - **Acceso a la base de producción desde desarrollo**: `lgs-db` es un clúster
